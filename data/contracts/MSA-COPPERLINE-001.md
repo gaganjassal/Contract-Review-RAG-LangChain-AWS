@@ -4,6 +4,8 @@ Contract ID: MSA-COPPERLINE-001
 Vendor: Copperline Hardware Supply Inc.
 Document Type: MSA
 Effective Date: 2025-03-23
+Signed for Corvane Industries Inc.: Omar Siddiqui, Chief Procurement Officer
+Signed for Copperline Hardware Supply Inc.: Rafael Haldane, Director of Operations
 
 ## 1. Definitions
 

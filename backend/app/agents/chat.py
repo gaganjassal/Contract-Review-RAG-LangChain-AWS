@@ -33,6 +33,7 @@ from app.agents.skills import route_skill
 from app.agents.verification import VerificationReport, verify_answer
 from app.core.config import Settings
 from app.core.llm import AnswerLLM, ConverseResult, System, Usage
+from app.core.tracing import traced
 from app.services.citations import REFUSAL_MESSAGE, is_refusal, resolve_citations
 from app.services.conversations import ConversationStore
 from app.services.memory import MatterMemory
@@ -60,6 +61,7 @@ class ChatService:
         self.system = system
         self.contextualizer = build_contextualizer(llm, settings.history_tokens_for_rewrite)
 
+    @traced("chat_turn")
     def stream_turn(
         self,
         *,
@@ -141,9 +143,11 @@ class ChatService:
         usage = Usage().add(result.usage).add(report.usage)
         final_answer = REFUSAL_MESSAGE if refused else answer
 
+        # Store the user message *as sent* (PII-redacted), never the original: the history must
+        # match what the model saw, and it must not hold personal data.
         turn_no = self.conversations.append_turn(
             session_id,
-            [user_msg, *result.new_messages],
+            [result.request_message or user_msg, *result.new_messages],
             {
                 "question": question,
                 "standalone_question": standalone,

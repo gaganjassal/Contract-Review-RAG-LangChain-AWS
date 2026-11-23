@@ -55,11 +55,18 @@ def get_session(session_id: str, svc: Services = Depends(get_services)) -> dict:
 
 @router.get("/matters/{matter_id}/memory")
 def get_memory(matter_id: str, svc: Services = Depends(get_services)) -> dict:
+    """Memory files are stored with PII tokens (that's what the model wrote); the authorised
+    user sees them with real names restored."""
     files = svc.conversations.memory_list(matter_id)
+
+    def show(text: str | None) -> str | None:
+        return svc.redactor.restore(text) if (svc.redactor and text) else text
+
     return {
         "matter_id": matter_id,
         "files": [
-            {**f, "content": svc.conversations.memory_get(matter_id, f["path"])} for f in files
+            {**f, "content": show(svc.conversations.memory_get(matter_id, f["path"]))}
+            for f in files
         ],
     }
 

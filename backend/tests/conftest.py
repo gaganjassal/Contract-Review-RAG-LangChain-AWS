@@ -65,6 +65,7 @@ def make_settings(database_url: str = "postgresql://unused", **kw) -> Settings:
         retrieval_k=5,
         reranker="none",  # the cross-encoder model is exercised in live tests only
         multi_query=False,
+        pii_redaction=False,  # enabled explicitly in the PII tests (spaCy load is slow)
     )
     base.update(kw)
     return Settings(_env_file=None, **base)
@@ -77,8 +78,10 @@ def store(database_url) -> ClauseStore:
     ConversationStore(database_url).init_schema()
     with psycopg.connect(database_url) as conn:
         conn.execute(
+            "CREATE TABLE IF NOT EXISTS pii_tokens (token TEXT PRIMARY KEY, entity TEXT NOT NULL,"
+            " value TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());"
             "TRUNCATE contracts, contract_versions, chunks, chat_sessions, chat_messages, "
-            "chat_turns, memory_files CASCADE"
+            "chat_turns, memory_files, pii_tokens CASCADE"
         )
     return s
 

@@ -1,0 +1,470 @@
+[
+  {
+    "id": "L1",
+    "category": "lookup",
+    "question": "What is the indemnity cap in the Skylark MSA?",
+    "relevant": [
+      {
+        "contract_id": "MSA-SKYLARK-001",
+        "clause_key": "8",
+        "clause": "8. Indemnification"
+      }
+    ],
+    "expected": [
+      "USD 2,000,000"
+    ]
+  },
+  {
+    "id": "L2",
+    "category": "lookup",
+    "question": "What is the limitation of liability in the Redmaple MSA?",
+    "relevant": [
+      {
+        "contract_id": "MSA-REDMAPLE-001",
+        "clause_key": "9",
+        "clause": "9. Limitation of Liability"
+      }
+    ],
+    "expected": [
+      "3 times"
+    ]
+  },
+  {
+    "id": "L3",
+    "category": "lookup",
+    "question": "How many days' notice is needed to terminate the Lumen Grove MSA for convenience?",
+    "relevant": [
+      {
+        "contract_id": "MSA-LUMEN-001",
+        "clause_key": "10",
+        "clause": "10. Termination"
+      }
+    ],
+    "expected": [
+      "60 days"
+    ]
+  },
+  {
+    "id": "L4",
+    "category": "lookup",
+    "question": "What is the governing law of the Copperline MSA?",
+    "relevant": [
+      {
+        "contract_id": "MSA-COPPERLINE-001",
+        "clause_key": "12",
+        "clause": "12. Governing Law"
+      }
+    ],
+    "expected": [
+      "New York"
+    ]
+  },
+  {
+    "id": "L5",
+    "category": "lookup",
+    "question": "Within how many hours must Northwind notify us of a personal data breach?",
+    "relevant": [
+      {
+        "contract_id": "MSA-NORTHWIND-001",
+        "clause_key": "11",
+        "clause": "11. Data Protection"
+      }
+    ],
+    "expected": [
+      "24 hours"
+    ]
+  },
+  {
+    "id": "L6",
+    "category": "lookup",
+    "question": "What are the payment terms in the Orchard Lane MSA?",
+    "relevant": [
+      {
+        "contract_id": "MSA-ORCHARD-001",
+        "clause_key": "4",
+        "clause": "4. Fees and Payment"
+      }
+    ],
+    "expected": [
+      "60 days"
+    ]
+  },
+  {
+    "id": "L7",
+    "category": "lookup",
+    "question": "How long do confidentiality obligations survive in the Lumen Grove NDA?",
+    "relevant": [
+      {
+        "contract_id": "NDA-LUMEN-001",
+        "clause_key": "5",
+        "clause": "5. Term"
+      }
+    ],
+    "expected": [
+      "2 years"
+    ]
+  },
+  {
+    "id": "L8",
+    "category": "lookup",
+    "question": "What is the fixed fee in the Tidewater statement of work?",
+    "relevant": [
+      {
+        "contract_id": "SOW-TIDEWATER-001",
+        "clause_key": "4",
+        "clause": "4. Fees"
+      }
+    ],
+    "expected": [
+      "USD 140,000"
+    ]
+  },
+  {
+    "id": "L9",
+    "category": "lookup",
+    "question": "How many business days does Corvane have to accept deliverables under the Blue Harbor SOW?",
+    "relevant": [
+      {
+        "contract_id": "SOW-BLUEHARBOR-001",
+        "clause_key": "5",
+        "clause": "5. Acceptance"
+      }
+    ],
+    "expected": [
+      "20 business days"
+    ]
+  },
+  {
+    "id": "L10",
+    "category": "lookup",
+    "question": "What is the base salary in employment agreement EMP-004?",
+    "relevant": [
+      {
+        "contract_id": "EMP-004",
+        "clause_key": "2",
+        "clause": "2. Compensation"
+      }
+    ],
+    "expected": [
+      "USD 135,000"
+    ]
+  },
+  {
+    "id": "L11",
+    "category": "lookup",
+    "question": "How long is the non-solicitation period in EMP-007?",
+    "relevant": [
+      {
+        "contract_id": "EMP-007",
+        "clause_key": "6",
+        "clause": "6. Non-Solicitation"
+      }
+    ],
+    "expected": [
+      "6 months"
+    ]
+  },
+  {
+    "id": "L12",
+    "category": "lookup",
+    "question": "How much notice must either party give to end employment under EMP-002?",
+    "relevant": [
+      {
+        "contract_id": "EMP-002",
+        "clause_key": "7",
+        "clause": "7. Termination"
+      }
+    ],
+    "expected": [
+      "2 weeks"
+    ]
+  },
+  {
+    "id": "A1",
+    "category": "amended",
+    "question": "What is the current indemnity cap in the Northwind MSA?",
+    "relevant": [
+      {
+        "contract_id": "MSA-NORTHWIND-001",
+        "clause_key": "8",
+        "clause": "8. Indemnification"
+      }
+    ],
+    "expected": [
+      "USD 3,500,000"
+    ]
+  },
+  {
+    "id": "A2",
+    "category": "amended",
+    "question": "What notice period applies to terminating the Skylark MSA for convenience?",
+    "relevant": [
+      {
+        "contract_id": "MSA-SKYLARK-001",
+        "clause_key": "10",
+        "clause": "10. Termination"
+      }
+    ],
+    "expected": [
+      "120 days"
+    ]
+  },
+  {
+    "id": "A3",
+    "category": "amended",
+    "question": "Which law governs the Quillstone MSA?",
+    "relevant": [
+      {
+        "contract_id": "MSA-QUILLSTONE-001",
+        "clause_key": "13",
+        "clause": "13. Governing Law"
+      }
+    ],
+    "expected": [
+      "England and Wales"
+    ]
+  },
+  {
+    "id": "A4",
+    "category": "amended",
+    "question": "How quickly must Tidewater report a personal data breach?",
+    "relevant": [
+      {
+        "contract_id": "MSA-TIDEWATER-001",
+        "clause_key": "11",
+        "clause": "11. Data Protection"
+      }
+    ],
+    "expected": [
+      "24 hours"
+    ]
+  },
+  {
+    "id": "A5",
+    "category": "amended",
+    "question": "How many years does the Blue Harbor NDA last?",
+    "relevant": [
+      {
+        "contract_id": "NDA-BLUEHARBOR-001",
+        "clause_key": "5",
+        "clause": "5. Term"
+      }
+    ],
+    "expected": [
+      "7 years"
+    ]
+  },
+  {
+    "id": "A6",
+    "category": "amended",
+    "question": "What termination for convenience notice does the Ironbridge MSA require now?",
+    "relevant": [
+      {
+        "contract_id": "MSA-IRONBRIDGE-001",
+        "clause_key": "10",
+        "clause": "10. Termination"
+      }
+    ],
+    "expected": [
+      "45 days"
+    ]
+  },
+  {
+    "id": "I1",
+    "category": "identifier",
+    "question": "Which contract has escrow deposit reference 3165?",
+    "relevant": [
+      {
+        "contract_id": "MSA-SKYLARK-001",
+        "clause_key": "12",
+        "clause": "12. Source Code Escrow"
+      }
+    ],
+    "expected": [
+      "ESC-SKYL-3165"
+    ]
+  },
+  {
+    "id": "I2",
+    "category": "identifier",
+    "question": "Which contract has escrow deposit reference 3008?",
+    "relevant": [
+      {
+        "contract_id": "MSA-QUILLSTONE-001",
+        "clause_key": "12",
+        "clause": "12. Source Code Escrow"
+      }
+    ],
+    "expected": [
+      "ESC-QUIL-3008"
+    ]
+  },
+  {
+    "id": "I3",
+    "category": "identifier",
+    "question": "Which contract has escrow deposit reference 8197?",
+    "relevant": [
+      {
+        "contract_id": "MSA-TIDEWATER-001",
+        "clause_key": "12",
+        "clause": "12. Source Code Escrow"
+      }
+    ],
+    "expected": [
+      "ESC-TIDE-8197"
+    ]
+  },
+  {
+    "id": "P1",
+    "category": "paraphrase",
+    "question": "If Redmaple loses our customers' personal information, how soon do they have to tell us?",
+    "relevant": [
+      {
+        "contract_id": "MSA-REDMAPLE-001",
+        "clause_key": "11",
+        "clause": "11. Data Protection"
+      }
+    ],
+    "expected": [
+      "72 hours"
+    ]
+  },
+  {
+    "id": "P2",
+    "category": "paraphrase",
+    "question": "Can we walk away from the Copperline deal without giving a reason, and how much warning do we owe?",
+    "relevant": [
+      {
+        "contract_id": "MSA-COPPERLINE-001",
+        "clause_key": "10",
+        "clause": "10. Termination"
+      }
+    ],
+    "expected": [
+      "30 days"
+    ]
+  },
+  {
+    "id": "P3",
+    "category": "paraphrase",
+    "question": "What happens to Skylark's software code if the company goes bust?",
+    "relevant": [
+      {
+        "contract_id": "MSA-SKYLARK-001",
+        "clause_key": "12",
+        "clause": "12. Source Code Escrow"
+      }
+    ],
+    "expected": [
+      "insolvency"
+    ]
+  },
+  {
+    "id": "P4",
+    "category": "paraphrase",
+    "question": "How long do we have to settle Lumen Grove's bills?",
+    "relevant": [
+      {
+        "contract_id": "MSA-LUMEN-001",
+        "clause_key": "4",
+        "clause": "4. Fees and Payment"
+      }
+    ],
+    "expected": [
+      "60 days"
+    ]
+  },
+  {
+    "id": "P5",
+    "category": "paraphrase",
+    "question": "Who owns the work Ironbridge builds for us?",
+    "relevant": [
+      {
+        "contract_id": "MSA-IRONBRIDGE-001",
+        "clause_key": "6",
+        "clause": "6. Intellectual Property"
+      }
+    ],
+    "expected": [
+      "full payment"
+    ]
+  },
+  {
+    "id": "P6",
+    "category": "paraphrase",
+    "question": "How many days off per year does the employee in EMP-009 get?",
+    "relevant": [
+      {
+        "contract_id": "EMP-009",
+        "clause_key": "3",
+        "clause": "3. Benefits"
+      }
+    ],
+    "expected": [
+      "25 days"
+    ]
+  },
+  {
+    "id": "C1",
+    "category": "comparison",
+    "question": "Compare the indemnity caps of the Redmaple and Lumen Grove MSAs.",
+    "relevant": [
+      {
+        "contract_id": "MSA-REDMAPLE-001",
+        "clause_key": "8",
+        "clause": "8. Indemnification"
+      },
+      {
+        "contract_id": "MSA-LUMEN-001",
+        "clause_key": "8",
+        "clause": "8. Indemnification"
+      }
+    ],
+    "expected": [
+      "USD 500,000",
+      "USD 1,000,000"
+    ]
+  },
+  {
+    "id": "C2",
+    "category": "comparison",
+    "question": "Compare the data breach notification deadlines of Northwind and Tidewater.",
+    "relevant": [
+      {
+        "contract_id": "MSA-NORTHWIND-001",
+        "clause_key": "11",
+        "clause": "11. Data Protection"
+      },
+      {
+        "contract_id": "MSA-TIDEWATER-001",
+        "clause_key": "11",
+        "clause": "11. Data Protection"
+      }
+    ],
+    "expected": [
+      "24 hours",
+      "24 hours"
+    ]
+  },
+  {
+    "id": "C3",
+    "category": "comparison",
+    "question": "Which NDA lasts longer, Skylark's or Copperline's?",
+    "relevant": [
+      {
+        "contract_id": "NDA-SKYLARK-001",
+        "clause_key": "5",
+        "clause": "5. Term"
+      },
+      {
+        "contract_id": "NDA-COPPERLINE-001",
+        "clause_key": "5",
+        "clause": "5. Term"
+      }
+    ],
+    "expected": [
+      "3 years",
+      "3 years"
+    ]
+  }
+]

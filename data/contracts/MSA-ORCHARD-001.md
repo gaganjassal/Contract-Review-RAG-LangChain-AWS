@@ -4,6 +4,8 @@ Contract ID: MSA-ORCHARD-001
 Vendor: Orchard Lane Consulting LLP
 Document Type: MSA
 Effective Date: 2025-08-01
+Signed for Corvane Industries Inc.: Helena Brandt, General Counsel
+Signed for Orchard Lane Consulting LLP: Tariq Castellano, Chief Executive Officer
 
 ## 1. Definitions
 

@@ -4,6 +4,8 @@ Contract ID: NDA-LUMEN-001
 Vendor: Lumen Grove Marketing Co.
 Document Type: NDA
 Effective Date: 2024-06-06
+Signed for Corvane Industries Inc.: Helena Brandt, General Counsel
+Signed for Lumen Grove Marketing Co.: Kwame Sorensen, Head of Legal
 
 ## 1. Purpose
 

@@ -4,6 +4,8 @@ Contract ID: NDA-TIDEWATER-001
 Vendor: Tidewater Data Systems Ltd.
 Document Type: NDA
 Effective Date: 2024-08-26
+Signed for Corvane Industries Inc.: Julia Ferreira, VP Operations
+Signed for Tidewater Data Systems Ltd.: Samuel Nakamura, VP Commercial
 
 ## 1. Purpose
 

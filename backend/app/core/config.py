@@ -56,6 +56,20 @@ class Settings(BaseSettings):
     chunk_size: int = 900
     chunk_overlap: int = 120
 
+    # --- Privacy ------------------------------------------------------------------------------
+    pii_redaction: bool = True  # names, emails, phones -> tokens before any LLM call
+    # HMAC key for PII tokens, so a token can't be reversed by guessing names. Set a real secret
+    # outside local development (Phase 4: AWS Secrets Manager).
+    pii_token_secret: SecretStr = SecretStr("local-dev-only-change-me")
+    spacy_model: str = "en_core_web_sm"
+
+    # --- Observability ------------------------------------------------------------------------
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr | None = None
+    langsmith_project: str = "contractreview"
+    langsmith_endpoint: str | None = None  # e.g. the EU region endpoint
+    release: str = "dev"  # set to the git SHA in CI / deployments; tagged on every trace
+
     # --- Answer quality -----------------------------------------------------------------------
     verify_answers: bool = True  # Chain-of-Verification after the draft
 

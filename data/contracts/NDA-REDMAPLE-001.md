@@ -4,6 +4,8 @@ Contract ID: NDA-REDMAPLE-001
 Vendor: Red Maple Facilities Corp.
 Document Type: NDA
 Effective Date: 2024-04-07
+Signed for Corvane Industries Inc.: Helena Brandt, General Counsel
+Signed for Red Maple Facilities Corp.: Mei Okonkwo, VP Commercial
 
 ## 1. Purpose
 

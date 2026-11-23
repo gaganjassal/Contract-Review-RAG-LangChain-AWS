@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from app.core.config import Effort, Settings
+from app.core.tracing import traced
 
 log = logging.getLogger(__name__)
 
@@ -77,6 +78,9 @@ class ConverseResult:
     new_messages: list[dict]  # assistant + tool_result messages to append to the history, as-is
     usage: Usage
     memory_writes: int = 0
+    # The user message exactly as it was sent (e.g. after PII redaction) - this, not the
+    # original, is what must be stored in the history so the next turn's prefix matches.
+    request_message: dict | None = None
 
 
 class MemoryBackend(Protocol):
@@ -149,6 +153,7 @@ class AnthropicLLM:
         )
         return response, u
 
+    @traced("claude.generate", run_type="llm")
     def generate(
         self, system: System, user: str, *, task: str = "answer", effort: Effort | None = None
     ) -> LLMReply:
@@ -163,6 +168,7 @@ class AnthropicLLM:
         text = "".join(b.text for b in response.content if b.type == "text").strip()
         return LLMReply(text, usage)
 
+    @traced("claude.json", run_type="llm")
     def generate_json(self, system: str, user: str, schema: dict, *, task: str) -> dict:
         response, _ = self._create(
             system=system,
@@ -179,6 +185,7 @@ class AnthropicLLM:
         return json.loads(text)
 
     # ------------------------------------------------------------------ conversations
+    @traced("claude.chat", run_type="llm")
     def converse_stream(
         self, system: System, messages: list[dict], *, memory: MemoryBackend | None
     ) -> Iterator[ConverseEvent]:
@@ -241,7 +248,7 @@ class AnthropicLLM:
                 text = "".join(b.text for b in final.content if b.type == "text").strip()
                 if final.stop_reason == "refusal":
                     text = "NOT_IN_CONTEXT"
-                yield ("final", ConverseResult(text, new_messages, usage, writes))
+                yield ("final", ConverseResult(text, new_messages, usage, writes, messages[-1]))
                 return
 
             results = []
@@ -322,7 +329,61 @@ class FakeLLM:
             yield ("text", word + " ")
         assistant = {"role": "assistant", "content": [{"type": "text", "text": text}]}
         writes = getattr(memory, "writes", 0) - before
-        yield ("final", ConverseResult(text, [assistant], Usage(calls=1), writes))
+        yield ("final", ConverseResult(text, [assistant], Usage(calls=1), writes, messages[-1]))
+
+
+# --------------------------------------------------------------------------- PII wrapper
+class Redactor(Protocol):
+    def redact(self, text: str) -> str: ...
+    def restore(self, text: str) -> str: ...
+    def restore_obj(self, obj: Any) -> Any: ...
+
+
+class RedactingLLM:
+    """Wraps any AnswerLLM: personal data is replaced with tokens on the way *in*, and the
+    real values are put back on the way *out*. The model provider never sees a name.
+
+    The system prompt (rules + playbook) holds no personal data and is left untouched, which also
+    keeps it byte-identical for the prompt cache. In a chat only the new user message needs
+    redacting: everything older in the history was stored already redacted.
+    """
+
+    def __init__(self, inner: AnswerLLM, redactor: Redactor) -> None:
+        self.inner = inner
+        self.redactor = redactor
+
+    def generate(
+        self, system: System, user: str, *, task: str = "answer", effort: Effort | None = None
+    ) -> LLMReply:
+        reply = self.inner.generate(system, self.redactor.redact(user), task=task, effort=effort)
+        return LLMReply(self.redactor.restore(reply.text), reply.usage)
+
+    def generate_json(self, system: str, user: str, schema: dict, *, task: str) -> dict:
+        out = self.inner.generate_json(system, self.redactor.redact(user), schema, task=task)
+        return self.redactor.restore_obj(out)
+
+    def converse_stream(
+        self, system: System, messages: list[dict], *, memory: MemoryBackend | None
+    ) -> Iterator[ConverseEvent]:
+        from app.services.pii import StreamRestorer
+
+        last = messages[-1]
+        if last.get("role") == "user" and isinstance(last.get("content"), str):
+            messages = [*messages[:-1], {**last, "content": self.redactor.redact(last["content"])}]
+        restorer = StreamRestorer(self.redactor)
+        for kind, payload in self.inner.converse_stream(system, messages, memory=memory):
+            if kind == "text":
+                out = restorer.feed(payload)
+                if out:
+                    yield ("text", out)
+            elif kind == "final":
+                tail = restorer.flush()
+                if tail:
+                    yield ("text", tail)
+                payload.text = self.redactor.restore(payload.text)
+                yield ("final", payload)
+            else:
+                yield (kind, payload)
 
 
 def _default_json(task: str) -> dict:

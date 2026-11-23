@@ -4,6 +4,8 @@ Contract ID: SOW-BLUEHARBOR-001
 Vendor: Blue Harbor Logistics LLC
 Document Type: SOW
 Effective Date: 2025-02-21
+Signed for Corvane Industries Inc.: Julia Ferreira, VP Operations
+Signed for Blue Harbor Logistics LLC: Lena Whitfield, Head of Legal
 
 ## 1. Scope
 

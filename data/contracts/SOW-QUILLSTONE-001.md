@@ -4,6 +4,8 @@ Contract ID: SOW-QUILLSTONE-001
 Vendor: Quillstone Software GmbH
 Document Type: SOW
 Effective Date: 2025-11-02
+Signed for Corvane Industries Inc.: Julia Ferreira, VP Operations
+Signed for Quillstone Software GmbH: Nadia Duval, Director of Operations
 
 ## 1. Scope
 

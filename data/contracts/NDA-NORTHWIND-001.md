@@ -4,6 +4,8 @@ Contract ID: NDA-NORTHWIND-001
 Vendor: Northwind Analytics Ltd.
 Document Type: NDA
 Effective Date: 2024-12-14
+Signed for Corvane Industries Inc.: Omar Siddiqui, Chief Procurement Officer
+Signed for Northwind Analytics Ltd.: Samuel Nakamura, VP Commercial
 
 ## 1. Purpose
 

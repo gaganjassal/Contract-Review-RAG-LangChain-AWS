@@ -4,6 +4,8 @@ Contract ID: NDA-IRONBRIDGE-001
 Vendor: Ironbridge Security Partners
 Document Type: NDA
 Effective Date: 2024-10-11
+Signed for Corvane Industries Inc.: Julia Ferreira, VP Operations
+Signed for Ironbridge Security Partners: Samuel Nakamura, VP Commercial
 
 ## 1. Purpose
 

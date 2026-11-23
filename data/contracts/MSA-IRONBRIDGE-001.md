@@ -4,6 +4,8 @@ Contract ID: MSA-IRONBRIDGE-001
 Vendor: Ironbridge Security Partners
 Document Type: MSA
 Effective Date: 2025-06-12
+Signed for Corvane Industries Inc.: Omar Siddiqui, Chief Procurement Officer
+Signed for Ironbridge Security Partners: Kwame Sorensen, Head of Legal
 
 ## 1. Definitions
 

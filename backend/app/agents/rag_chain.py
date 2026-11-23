@@ -27,7 +27,7 @@ from langchain_core.runnables import Runnable, RunnableLambda, RunnableParallel,
 
 from app.agents.prompts import build_user
 from app.agents.query import decompose, is_comparison
-from app.agents.skills import route_skill
+from app.agents.skills import Skill, SkillChoice, route_skill
 from app.agents.verification import VerificationReport, verify_answer
 from app.core.llm import AnswerLLM, LLMReply, System, Usage
 from app.services.citations import (
@@ -99,8 +99,11 @@ def build_rag_chain(
     system: System,
     verify: bool = True,
     doc_type: str | None = None,
+    skill_override: Skill | None = None,  # evaluation: force a pack (e.g. GENERAL for A/B)
 ) -> Runnable:
     def pick_skill(x: dict):
+        if skill_override is not None:
+            return SkillChoice(skill_override, "override")
         return route_skill(x["question"], llm, doc_type)
 
     def generate(x: dict) -> LLMReply:

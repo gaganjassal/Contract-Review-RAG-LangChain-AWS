@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from langchain_core.embeddings import Embeddings
 
 from app.core.config import Settings
+from app.core.tracing import traced
 from app.services.chunking import (
     amendment_clauses,
     chunk_clauses,
@@ -33,17 +34,37 @@ class AmendmentError(ValueError):
     pass
 
 
+CONTENT_TYPES = {
+    ".pdf": "application/pdf",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".md": "text/markdown; charset=utf-8",
+    ".markdown": "text/markdown; charset=utf-8",
+    ".txt": "text/plain; charset=utf-8",
+}
+
+
+def content_type_for(filename: str) -> str:
+    from pathlib import Path
+
+    return CONTENT_TYPES.get(Path(filename).suffix.lower(), "application/octet-stream")
+
+
 class IngestionService:
     def __init__(self, store: ClauseStore, embeddings: Embeddings, settings: Settings) -> None:
         self.store = store
         self.embeddings = embeddings
         self.settings = settings
 
+    @traced("ingest_file")
     def ingest_file(
         self, filename: str, data: bytes, overrides: dict[str, str] | None = None
     ) -> IngestResult:
         doc = load_bytes(filename, data, overrides)
-        return self.ingest_amendment(doc) if doc.is_amendment else self.ingest_original(doc)
+        result = self.ingest_amendment(doc) if doc.is_amendment else self.ingest_original(doc)
+        self.store.save_file(
+            result.contract_id, result.version, doc.source, content_type_for(doc.source), data
+        )
+        return result
 
     def _base_meta(self, doc: ParsedDocument, contract: dict | None = None) -> dict:
         src = contract or doc.meta

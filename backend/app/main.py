@@ -13,11 +13,13 @@ from app.agents.prompts import build_system, load_playbook
 from app.agents.query import make_query_generator
 from app.api import ask, chat, documents
 from app.api.deps import Services
+from app.core import tracing
 from app.core.config import Settings, get_settings
 from app.core.embeddings import build_embeddings
-from app.core.llm import AnswerLLM, build_llm
+from app.core.llm import AnswerLLM, RedactingLLM, build_llm
 from app.services.conversations import ConversationStore
 from app.services.ingestion import IngestionService
+from app.services.pii import PIIRedactor, PostgresVault
 from app.services.retrieval import Reranker, RetrievalPipeline, build_reranker
 from app.services.store import ClauseStore
 
@@ -42,6 +44,21 @@ def create_app(
         conversations.init_schema()
         emb = embeddings or build_embeddings(settings)
         model = llm or build_llm(settings)
+        redactor = None
+        if settings.pii_redaction:
+            vault = PostgresVault(settings.database_url)
+            vault.init_schema()
+            redactor = PIIRedactor(
+                vault,
+                settings.pii_token_secret.get_secret_value(),
+                known_people=_cached_people(store),
+                model=settings.spacy_model,
+            )
+            model = RedactingLLM(model, redactor)
+        # Fails startup (loudly) if tracing is on but the key is missing or rejected.
+        app.state.tracing = tracing.configure(
+            settings, redact=redactor.redact if redactor else None
+        )
         pipeline = RetrievalPipeline(
             store,
             emb,
@@ -60,8 +77,10 @@ def create_app(
             conversations=conversations,
             chat=ChatService(pipeline, model, conversations, settings, system),
             system=system,
+            redactor=redactor,
         )
         yield
+        tracing.flush()
 
     app = FastAPI(title="ContractReview API", version="0.2.0", lifespan=lifespan)
     app.include_router(documents.router)
@@ -79,9 +98,28 @@ def create_app(
             "retrieval_mode": settings.retrieval_mode,
             "reranker": svc.pipeline.reranker.name,
             "playbook_loaded": len(svc.system) > 1,
+            "pii_redaction": svc.redactor is not None,
+            "tracing": {
+                "enabled": app.state.tracing.enabled,
+                "project": app.state.tracing.project,
+                "release": settings.release,
+            },
         }
 
     return app
+
+
+def _cached_people(store: ClauseStore):
+    """People named in the library, re-read only when the corpus version changes."""
+    cache: dict = {"version": None, "names": []}
+
+    def people() -> list[str]:
+        version = store.corpus_version()
+        if version != cache["version"]:
+            cache["names"], cache["version"] = store.people_in_library(), version
+        return cache["names"]
+
+    return people
 
 
 app = create_app()

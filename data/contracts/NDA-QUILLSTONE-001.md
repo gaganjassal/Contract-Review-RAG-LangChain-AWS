@@ -4,6 +4,8 @@ Contract ID: NDA-QUILLSTONE-001
 Vendor: Quillstone Software GmbH
 Document Type: NDA
 Effective Date: 2024-12-27
+Signed for Corvane Industries Inc.: Helena Brandt, General Counsel
+Signed for Quillstone Software GmbH: Ingrid Aziz, Chief Executive Officer
 
 ## 1. Purpose
 

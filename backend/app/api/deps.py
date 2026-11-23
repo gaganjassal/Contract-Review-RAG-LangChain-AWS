@@ -12,6 +12,7 @@ from app.core.config import Settings
 from app.core.llm import AnswerLLM, System
 from app.services.conversations import ConversationStore
 from app.services.ingestion import IngestionService
+from app.services.pii import PIIRedactor
 from app.services.retrieval import RetrievalPipeline
 from app.services.store import ClauseStore
 
@@ -27,6 +28,7 @@ class Services:
     conversations: ConversationStore
     chat: ChatService
     system: System
+    redactor: PIIRedactor | None = None
 
 
 def get_services(request: Request) -> Services:
