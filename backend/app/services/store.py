@@ -9,6 +9,8 @@ Tables
   contracts          one row per contract, with its current version
   contract_versions  v1 = original, v2+ = each amendment, with the clause keys it changed
   chunks             every chunk ever ingested; only `is_current` rows are searched
+  store_meta         `corpus_version`, bumped on every write so in-memory indexes (BM25) know
+                     when to rebuild
 """
 
 from __future__ import annotations
@@ -93,6 +95,12 @@ class ClauseStore:
                 );
                 CREATE INDEX IF NOT EXISTS chunks_current_idx
                     ON chunks (contract_id) WHERE is_current;
+                CREATE TABLE IF NOT EXISTS store_meta (
+                    key   TEXT PRIMARY KEY,
+                    value BIGINT NOT NULL
+                );
+                INSERT INTO store_meta (key, value) VALUES ('corpus_version', 0)
+                    ON CONFLICT (key) DO NOTHING;
                 """
             )
             row = conn.execute(
@@ -112,6 +120,10 @@ class ClauseStore:
         return True
 
     # ------------------------------------------------------------------ writes
+    @staticmethod
+    def _bump_corpus_version(conn: psycopg.Connection) -> None:
+        conn.execute("UPDATE store_meta SET value = value + 1 WHERE key = 'corpus_version'")
+
     def _insert_chunks(
         self, conn: psycopg.Connection, chunks: list[Chunk], vectors: list[list[float]]
     ) -> None:
@@ -169,6 +181,7 @@ class ClauseStore:
                 (contract_id, source),
             )
             self._insert_chunks(conn, chunks, vectors)
+            self._bump_corpus_version(conn)
 
     def apply_amendment(
         self,
@@ -199,6 +212,7 @@ class ClauseStore:
                 "WHERE contract_id = %s",
                 (version, contract_id),
             )
+            self._bump_corpus_version(conn)
 
     def delete_contract(self, contract_id: str) -> int:
         with self._conn() as conn, conn.transaction():
@@ -208,6 +222,7 @@ class ClauseStore:
             cur = conn.execute("DELETE FROM contracts WHERE contract_id = %s", (contract_id,))
             if cur.rowcount == 0:
                 raise ContractNotFound(contract_id)
+            self._bump_corpus_version(conn)
         return n
 
     # ------------------------------------------------------------------ reads
@@ -255,6 +270,43 @@ class ClauseStore:
                 (contract_id,),
             ).fetchall()
 
+    def corpus_version(self) -> int:
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT value FROM store_meta WHERE key = 'corpus_version'"
+            ).fetchone()
+        return int(row["value"]) if row else 0
+
+    def current_corpus(
+        self,
+        *,
+        contract_id: str | None = None,
+        vendor: str | None = None,
+        doc_type: str | None = None,
+    ) -> list[Chunk]:
+        """Every current chunk matching the filters (no embeddings) - the BM25 corpus."""
+        where, params = _filters(contract_id, vendor, doc_type)
+        sql = f"""
+            SELECT k.id, k.contract_id, k.version, k.chunk_index, k.clause_key,
+                   k.clause_heading, k.content, k.metadata
+            FROM chunks k JOIN contracts c USING (contract_id)
+            WHERE {" AND ".join(where)}
+            ORDER BY k.contract_id, k.version, k.chunk_index
+        """
+        with self._conn() as conn:
+            rows = conn.execute(sql, params).fetchall()
+        return [_row_to_chunk(r) for r in rows]
+
+    def clause_chunks(self, contract_id: str, clause_key: str) -> list[Chunk]:
+        """All current chunks of one clause, in order - the 'parent' of any one of them."""
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT * FROM chunks WHERE contract_id = %s AND clause_key = %s AND is_current "
+                "ORDER BY version, chunk_index",
+                (contract_id, clause_key),
+            ).fetchall()
+        return [_row_to_chunk(r) for r in rows]
+
     def search(
         self,
         vector: list[float],
@@ -264,16 +316,7 @@ class ClauseStore:
         vendor: str | None = None,
         doc_type: str | None = None,
     ) -> list[SearchHit]:
-        where, params = ["k.is_current"], []
-        if contract_id:
-            where.append("k.contract_id = %s")
-            params.append(contract_id)
-        if vendor:
-            where.append("c.vendor ILIKE %s")
-            params.append(f"%{vendor}%")
-        if doc_type:
-            where.append("c.doc_type = %s")
-            params.append(doc_type.upper())
+        where, params = _filters(contract_id, vendor, doc_type)
         sql = f"""
             SELECT k.*, 1 - (k.embedding <=> %s::vector) AS score
             FROM chunks k JOIN contracts c USING (contract_id)
@@ -284,6 +327,22 @@ class ClauseStore:
         with self._conn() as conn:
             rows = conn.execute(sql, [vector, *params, vector, k]).fetchall()
         return [SearchHit(_row_to_chunk(r), float(r["score"])) for r in rows]
+
+
+def _filters(
+    contract_id: str | None, vendor: str | None, doc_type: str | None
+) -> tuple[list[str], list]:
+    where, params = ["k.is_current"], []
+    if contract_id:
+        where.append("k.contract_id = %s")
+        params.append(contract_id)
+    if vendor:
+        where.append("c.vendor ILIKE %s")
+        params.append(f"%{vendor}%")
+    if doc_type:
+        where.append("c.doc_type = %s")
+        params.append(doc_type.upper())
+    return where, params
 
 
 def _row_to_chunk(r: dict) -> Chunk:

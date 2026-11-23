@@ -13,9 +13,12 @@ Every company and person here is fictional. Re-run with:
 
 from __future__ import annotations
 
+import io
 import random
 import shutil
+import zipfile
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 from docx import Document as DocxDocument
@@ -24,6 +27,7 @@ from fpdf import FPDF
 ROOT = Path(__file__).resolve().parent
 CLIENT = "Corvane Industries Inc."
 SEED = 21
+FIXED_DATE = datetime(2025, 1, 1, tzinfo=UTC)  # stamped into DOCX/PDF so output is reproducible
 
 VENDORS = [
     ("NORTHWIND", "Northwind Analytics Ltd."),
@@ -131,11 +135,16 @@ def msa(code: str, vendor: str, rng: random.Random, escrow: bool) -> Contract:
          f"{p['breach_hours']} hours of becoming aware of it."),
     ]
     if escrow:
+        # The deposit reference is a pure identifier: the three escrow clauses are otherwise
+        # near-identical, so only exact keyword matching (BM25) can tell them apart by it.
+        # Derived from the vendor code (no rng call) so other generated values don't shift.
+        ref = f"ESC-{code[:4]}-{sum(map(ord, code)) * 37 % 9000 + 1000}"
         c.clauses.append(("Source Code Escrow", "Supplier shall deposit the source code of any "
                           "licensed software with an independent escrow agent (the SCEA "
-                          "arrangement) and update the deposit within 30 days of each major "
-                          "release. Release events are insolvency, cessation of business and "
-                          "failure to support the software for 60 days."))
+                          f"arrangement, deposit reference {ref}) and update the deposit within "
+                          "30 days of each major release. Release events are insolvency, "
+                          "cessation of business and failure to support the software for 60 "
+                          "days."))
     c.clauses += [
         ("Governing Law", f"This Agreement is governed by the laws of {p['law']}, and the courts "
          "of that jurisdiction have exclusive jurisdiction over any dispute."),
@@ -285,6 +294,23 @@ def to_markdown(title: str, header: list[str], clauses: list[tuple[str, str]],
     return "\n".join(out)
 
 
+def write_text(path: Path, text: str) -> None:
+    # LF on every OS, so a re-run on Windows doesn't show every file as changed.
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def _zip_with_fixed_dates(data: bytes) -> bytes:
+    """Re-pack a .docx (a zip) with a fixed timestamp on every entry, for byte-identical runs."""
+    src = zipfile.ZipFile(io.BytesIO(data))
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            info = zipfile.ZipInfo(item.filename, date_time=FIXED_DATE.timetuple()[:6])
+            info.compress_type = zipfile.ZIP_DEFLATED
+            dst.writestr(info, src.read(item.filename))
+    return out.getvalue()
+
+
 def write_docx(path: Path, c: Contract) -> None:
     doc = DocxDocument()
     doc.add_heading(c.title, level=1)
@@ -293,12 +319,19 @@ def write_docx(path: Path, c: Contract) -> None:
     for n, (h, body) in enumerate(c.clauses, 1):
         doc.add_heading(f"{n}. {h}", level=2)
         doc.add_paragraph(body)
-    doc.core_properties.title = c.title
-    doc.save(path)
+    props = doc.core_properties
+    props.title = c.title
+    props.author = props.last_modified_by = "ContractReview data generator"
+    props.created = props.modified = FIXED_DATE.replace(tzinfo=None)
+    props.revision = 1
+    buf = io.BytesIO()
+    doc.save(buf)
+    path.write_bytes(_zip_with_fixed_dates(buf.getvalue()))
 
 
 def write_pdf(path: Path, c: Contract) -> None:
     pdf = FPDF()
+    pdf.set_creation_date(FIXED_DATE)
     pdf.set_auto_page_break(auto=True, margin=15)
     pdf.add_page()
     pdf.set_title(c.title)
@@ -344,7 +377,7 @@ def main() -> None:
             write_pdf(out_c / f"{c.contract_id}.pdf", c)
         else:
             md = to_markdown(c.title, c.header_lines(), c.clauses)
-            (out_c / f"{c.contract_id}.md").write_text(md, encoding="utf-8")
+            write_text(out_c / f"{c.contract_id}.md", md)
 
     for cid, n, changes in AMENDMENTS:
         base = by_id[cid]
@@ -362,9 +395,9 @@ def main() -> None:
         ]
         md = to_markdown(f"Amendment No. {n} to {base.title}", header, list(changes.items()),
                          numbers)
-        (out_a / f"AMD-{cid}-{n:02d}.md").write_text(md, encoding="utf-8")
+        write_text(out_a / f"AMD-{cid}-{n:02d}.md", md)
 
-    (ROOT / "playbook.md").write_text(build_playbook(), encoding="utf-8")
+    write_text(ROOT / "playbook.md", build_playbook())
     counts = {ext: len(list(out_c.glob(f"*.{ext}"))) for ext in ("md", "docx", "pdf")}
     print(f"contracts: {len(contracts)} {counts} | amendments: {len(AMENDMENTS)}")
 

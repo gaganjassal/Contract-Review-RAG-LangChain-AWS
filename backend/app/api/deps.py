@@ -7,9 +7,12 @@ from dataclasses import dataclass
 from fastapi import Request
 from langchain_core.embeddings import Embeddings
 
+from app.agents.chat import ChatService
 from app.core.config import Settings
-from app.core.llm import AnswerLLM
+from app.core.llm import AnswerLLM, System
+from app.services.conversations import ConversationStore
 from app.services.ingestion import IngestionService
+from app.services.retrieval import RetrievalPipeline
 from app.services.store import ClauseStore
 
 
@@ -20,6 +23,10 @@ class Services:
     embeddings: Embeddings
     llm: AnswerLLM
     ingestion: IngestionService
+    pipeline: RetrievalPipeline
+    conversations: ConversationStore
+    chat: ChatService
+    system: System
 
 
 def get_services(request: Request) -> Services:
