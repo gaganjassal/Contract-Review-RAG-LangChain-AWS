@@ -11,48 +11,11 @@ from __future__ import annotations
 
 import hashlib
 import math
-import re
 
 from langchain_core.embeddings import Embeddings
 
 from app.core.config import Settings
-
-_TOKEN = re.compile(r"[a-z0-9]+")
-_STOP = frozenset(
-    [
-        "a",
-        "an",
-        "and",
-        "any",
-        "are",
-        "as",
-        "at",
-        "be",
-        "by",
-        "each",
-        "for",
-        "from",
-        "in",
-        "is",
-        "it",
-        "its",
-        "of",
-        "on",
-        "or",
-        "shall",
-        "the",
-        "this",
-        "to",
-        "under",
-        "what",
-        "which",
-        "who",
-        "with",
-        "within",
-        "our",
-        "we",
-    ]
-)
+from app.core.text import tokenize
 
 
 class HashingEmbeddings(Embeddings):
@@ -61,9 +24,7 @@ class HashingEmbeddings(Embeddings):
 
     def _embed(self, text: str) -> list[float]:
         vec = [0.0] * self.dim
-        for tok in _TOKEN.findall(text.lower()):
-            if tok in _STOP:
-                continue
+        for tok in tokenize(text):
             h = int.from_bytes(hashlib.blake2b(tok.encode(), digest_size=8).digest(), "big")
             vec[h % self.dim] += 1.0
         norm = math.sqrt(sum(v * v for v in vec)) or 1.0
@@ -81,6 +42,9 @@ def build_embeddings(settings: Settings) -> Embeddings:
         return HashingEmbeddings(settings.embedding_dim)
     from langchain_openai import OpenAIEmbeddings
 
+    kwargs = {}
+    if settings.openai_api_key:
+        kwargs["api_key"] = settings.openai_api_key
     return OpenAIEmbeddings(
-        model=settings.openai_embedding_model, dimensions=settings.embedding_dim
+        model=settings.openai_embedding_model, dimensions=settings.embedding_dim, **kwargs
     )

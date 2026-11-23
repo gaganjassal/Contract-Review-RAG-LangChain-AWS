@@ -18,6 +18,7 @@ import pytest
 
 from app.core.config import Settings
 from app.core.embeddings import HashingEmbeddings
+from app.services.conversations import ConversationStore
 from app.services.ingestion import IngestionService
 from app.services.store import ClauseStore
 
@@ -62,6 +63,8 @@ def make_settings(database_url: str = "postgresql://unused", **kw) -> Settings:
         embedding_dim=TEST_DIM,
         min_relevance=0.25,
         retrieval_k=5,
+        reranker="none",  # the cross-encoder model is exercised in live tests only
+        multi_query=False,
     )
     base.update(kw)
     return Settings(_env_file=None, **base)
@@ -71,9 +74,18 @@ def make_settings(database_url: str = "postgresql://unused", **kw) -> Settings:
 def store(database_url) -> ClauseStore:
     s = ClauseStore(database_url, TEST_DIM)
     s.init_schema()
+    ConversationStore(database_url).init_schema()
     with psycopg.connect(database_url) as conn:
-        conn.execute("TRUNCATE contracts, contract_versions, chunks CASCADE")
+        conn.execute(
+            "TRUNCATE contracts, contract_versions, chunks, chat_sessions, chat_messages, "
+            "chat_turns, memory_files CASCADE"
+        )
     return s
+
+
+@pytest.fixture
+def conversations(store, database_url) -> ConversationStore:
+    return ConversationStore(database_url)
 
 
 @pytest.fixture

@@ -1,70 +1,339 @@
 """The generation model.
 
-We call Claude through the official `anthropic` SDK rather than `langchain-anthropic`, and wrap it
-as an LCEL Runnable in `app/agents/rag_chain.py`. Reason: Phase 2 needs prompt-cache breakpoints,
-the Memory Tool, server-side compaction and refusal fallbacks, which are first-class in the SDK.
+We call Claude through the official `anthropic` SDK (not `langchain-anthropic`) and wrap it in LCEL
+Runnables where a chain needs it. The SDK exposes everything this project uses first-hand:
 
-`FakeLLM` returns scripted answers so unit tests never call a paid API.
+- prompt caching       `cache_control` on the stable system prefix (rules + firm playbook)
+- structured outputs   `output_config.format` JSON schemas for helper calls (queries, claims, ...)
+- Memory Tool          `memory_20250818`; Claude reads/writes per-matter notes, we store them
+- context management   server-side clearing of old tool results + compaction of long chats
+- refusal fallbacks    `fallbacks="default"` re-runs a declined request on a fallback model
+
+`FakeLLM` implements the same interface with scripted answers so tests never call a paid API.
 """
 
 from __future__ import annotations
 
+import json
 import logging
-from collections.abc import Callable
-from typing import Protocol
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from typing import Any, Protocol
 
-from app.core.config import Settings
+from app.core.config import Effort, Settings
 
 log = logging.getLogger(__name__)
 
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+CONTEXT_BETA = "context-management-2025-06-27"
+COMPACTION_BETA = "compact-2026-01-12"
+MEMORY_TOOL = {"type": "memory_20250818", "name": "memory"}
+
+System = str | list[dict]
+
+
+@dataclass
+class Usage:
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_input_tokens: int = 0
+    cache_creation_input_tokens: int = 0
+    calls: int = 0
+
+    def add(self, other: Usage) -> Usage:
+        for f in (
+            "input_tokens",
+            "output_tokens",
+            "cache_read_input_tokens",
+            "cache_creation_input_tokens",
+            "calls",
+        ):
+            setattr(self, f, getattr(self, f) + getattr(other, f))
+        return self
+
+    def as_dict(self) -> dict:
+        return dict(self.__dict__)
+
+    @classmethod
+    def from_api(cls, u: Any) -> Usage:
+        return cls(
+            input_tokens=getattr(u, "input_tokens", 0) or 0,
+            output_tokens=getattr(u, "output_tokens", 0) or 0,
+            cache_read_input_tokens=getattr(u, "cache_read_input_tokens", 0) or 0,
+            cache_creation_input_tokens=getattr(u, "cache_creation_input_tokens", 0) or 0,
+            calls=1,
+        )
+
+
+@dataclass
+class LLMReply:
+    text: str
+    usage: Usage = field(default_factory=Usage)
+
+
+@dataclass
+class ConverseResult:
+    text: str
+    new_messages: list[dict]  # assistant + tool_result messages to append to the history, as-is
+    usage: Usage
+    memory_writes: int = 0
+
+
+class MemoryBackend(Protocol):
+    def execute(self, command: dict) -> str: ...
+
+
+# Events yielded by `converse_stream`:
+#   ("text", str)          a streamed text delta
+#   ("memory", dict)       Claude ran a memory command: {"command", "path", "ok"}
+#   ("final", ConverseResult)
+ConverseEvent = tuple[str, Any]
+
 
 class AnswerLLM(Protocol):
-    def generate(self, system: str, user: str) -> str: ...
+    def generate(
+        self, system: System, user: str, *, task: str = "answer", effort: Effort | None = None
+    ) -> LLMReply: ...
+
+    def generate_json(self, system: str, user: str, schema: dict, *, task: str) -> dict: ...
+
+    def converse_stream(
+        self, system: System, messages: list[dict], *, memory: MemoryBackend | None
+    ) -> Iterator[ConverseEvent]: ...
+
+
+def system_text(system: System) -> str:
+    return system if isinstance(system, str) else "\n\n".join(b["text"] for b in system)
+
+
+def _dump_blocks(content: list[Any]) -> list[dict]:
+    """Response blocks -> request params, unchanged (thinking/compaction blocks must round-trip)."""
+    return [b.model_dump(mode="json", exclude_none=True) for b in content]
 
 
 class AnthropicLLM:
     def __init__(self, settings: Settings) -> None:
         import anthropic
 
-        self._client = anthropic.Anthropic()  # key from ANTHROPIC_API_KEY or `ant auth login`
-        self._model = settings.anthropic_model
-        self._effort = settings.anthropic_effort
-        self._max_tokens = settings.anthropic_max_tokens
+        key = settings.anthropic_api_key
+        # Explicit key from settings (.env or env var); otherwise the SDK's own lookup
+        # (ANTHROPIC_API_KEY, `ant auth login` profile, workload identity, ...).
+        self._client = (
+            anthropic.Anthropic(api_key=key.get_secret_value()) if key else (anthropic.Anthropic())
+        )
+        self.s = settings
 
-    def generate(self, system: str, user: str) -> str:
+    # ------------------------------------------------------------------ single calls
+    def _create(
+        self, *, system: System, messages: list[dict], output_config: dict, task: str
+    ) -> tuple[Any, Usage]:
         response = self._client.beta.messages.create(
-            model=self._model,
-            max_tokens=self._max_tokens,
+            model=self.s.anthropic_model,
+            max_tokens=self.s.anthropic_max_tokens,
             system=system,
-            messages=[{"role": "user", "content": user}],
-            output_config={"effort": self._effort},
-            # If a safety classifier declines, the API re-runs the request on a fallback
-            # model inside the same call instead of returning nothing.
-            betas=["server-side-fallback-2026-07-01"],
+            messages=messages,
+            output_config=output_config,
+            betas=[FALLBACK_BETA],
             fallbacks="default",
         )
+        u = Usage.from_api(response.usage)
         log.info(
-            "llm call model=%s stop=%s in=%s out=%s",
+            "llm task=%s model=%s stop=%s in=%s out=%s cache_read=%s cache_write=%s",
+            task,
             response.model,
             response.stop_reason,
-            response.usage.input_tokens,
-            response.usage.output_tokens,
+            u.input_tokens,
+            u.output_tokens,
+            u.cache_read_input_tokens,
+            u.cache_creation_input_tokens,
+        )
+        return response, u
+
+    def generate(
+        self, system: System, user: str, *, task: str = "answer", effort: Effort | None = None
+    ) -> LLMReply:
+        response, usage = self._create(
+            system=system,
+            messages=[{"role": "user", "content": user}],
+            output_config={"effort": effort or self.s.anthropic_effort},
+            task=task,
         )
         if response.stop_reason == "refusal":
-            return "NOT_IN_CONTEXT"
-        return "".join(b.text for b in response.content if b.type == "text").strip()
+            return LLMReply("NOT_IN_CONTEXT", usage)
+        text = "".join(b.text for b in response.content if b.type == "text").strip()
+        return LLMReply(text, usage)
+
+    def generate_json(self, system: str, user: str, schema: dict, *, task: str) -> dict:
+        response, _ = self._create(
+            system=system,
+            messages=[{"role": "user", "content": user}],
+            output_config={
+                "effort": self.s.anthropic_helper_effort,
+                "format": {"type": "json_schema", "schema": schema},
+            },
+            task=task,
+        )
+        if response.stop_reason == "refusal":
+            raise RuntimeError(f"helper task {task!r} was declined")
+        text = next(b.text for b in response.content if b.type == "text")
+        return json.loads(text)
+
+    # ------------------------------------------------------------------ conversations
+    def converse_stream(
+        self, system: System, messages: list[dict], *, memory: MemoryBackend | None
+    ) -> Iterator[ConverseEvent]:
+        """One chat turn: stream text, run memory-tool calls, loop until Claude is done.
+
+        `messages` is the full stored history (append-only) ending with the new user turn.
+        Server-side context management keeps it affordable as it grows:
+          - clear_tool_uses: drops old memory-tool results once the prompt is large
+          - compact:         summarises older turns when the prompt nears the trigger
+        """
+        convo = list(messages)
+        new_messages: list[dict] = []
+        usage = Usage()
+        writes = 0
+        tools = [MEMORY_TOOL] if memory is not None else []
+        edits = [
+            {
+                "type": "clear_tool_uses_20250919",
+                "trigger": {"type": "input_tokens", "value": self.s.clear_tool_uses_trigger_tokens},
+                "keep": {"type": "tool_uses", "value": self.s.clear_tool_uses_keep},
+            },
+            {
+                "type": "compact_20260112",
+                "trigger": {"type": "input_tokens", "value": self.s.compaction_trigger_tokens},
+            },
+        ]
+        for _ in range(12):  # hard stop on runaway tool loops
+            with self._client.beta.messages.stream(
+                model=self.s.anthropic_model,
+                max_tokens=self.s.anthropic_max_tokens,
+                system=system,
+                messages=convo,
+                tools=tools,
+                context_management={"edits": edits},
+                output_config={"effort": self.s.anthropic_effort},
+                betas=[FALLBACK_BETA, CONTEXT_BETA, COMPACTION_BETA],
+                fallbacks="default",
+            ) as stream:
+                for text in stream.text_stream:
+                    yield ("text", text)
+                final = stream.get_final_message()
+            step = Usage.from_api(final.usage)
+            usage.add(step)
+            log.info(
+                "llm task=chat stop=%s in=%s out=%s cache_read=%s cache_write=%s",
+                final.stop_reason,
+                step.input_tokens,
+                step.output_tokens,
+                step.cache_read_input_tokens,
+                step.cache_creation_input_tokens,
+            )
+            assistant = {"role": "assistant", "content": _dump_blocks(final.content)}
+            convo.append(assistant)
+            new_messages.append(assistant)
+
+            if final.stop_reason == "pause_turn":
+                continue
+            tool_uses = [b for b in final.content if b.type == "tool_use"]
+            if final.stop_reason != "tool_use" or not tool_uses:
+                text = "".join(b.text for b in final.content if b.type == "text").strip()
+                if final.stop_reason == "refusal":
+                    text = "NOT_IN_CONTEXT"
+                yield ("final", ConverseResult(text, new_messages, usage, writes))
+                return
+
+            results = []
+            for tu in tool_uses:
+                ok, output = _run_memory(memory, tu.input)
+                writes += int(ok and tu.input.get("command") != "view")
+                yield (
+                    "memory",
+                    {
+                        "command": tu.input.get("command"),
+                        "path": tu.input.get("path") or tu.input.get("old_path"),
+                        "ok": ok,
+                    },
+                )
+                result = {"type": "tool_result", "tool_use_id": tu.id, "content": output}
+                if not ok:
+                    result["is_error"] = True
+                results.append(result)
+            tool_msg = {"role": "user", "content": results}
+            convo.append(tool_msg)
+            new_messages.append(tool_msg)
+        raise RuntimeError("chat turn exceeded 12 tool iterations")
+
+
+def _run_memory(memory: MemoryBackend | None, command: dict) -> tuple[bool, str]:
+    if memory is None:
+        return False, "Error: memory is not available in this session."
+    try:
+        return True, memory.execute(dict(command))
+    except Exception as e:  # report to the model, don't crash the turn
+        return False, f"Error: {e}"
+
+
+# --------------------------------------------------------------------------- test double
+ChatResponder = Callable[[list[dict], "MemoryBackend | None"], str]
 
 
 class FakeLLM:
-    """Deterministic stand-in. `responder(system, user) -> str` decides the answer."""
+    """Deterministic stand-in.
 
-    def __init__(self, responder: Callable[[str, str], str] | None = None) -> None:
+    responder(system, user) -> str             for `generate`
+    json_responders[task](system, user) -> dict for `generate_json`
+    chat_responder(messages, memory) -> str     for `converse_stream` (may call memory.execute)
+    """
+
+    def __init__(
+        self,
+        responder: Callable[[str, str], str] | None = None,
+        json_responders: dict[str, Callable[[str, str], dict]] | None = None,
+        chat_responder: ChatResponder | None = None,
+    ) -> None:
         self.calls: list[tuple[str, str]] = []
+        self.json_calls: list[tuple[str, str]] = []
+        self.chat_calls: list[list[dict]] = []
         self._responder = responder or (lambda _s, _u: "Based on the contract [doc 1].")
+        self._json = json_responders or {}
+        self._chat = chat_responder or (lambda _m, _mem: "Per the clause [doc 1].")
 
-    def generate(self, system: str, user: str) -> str:
-        self.calls.append((system, user))
-        return self._responder(system, user)
+    def generate(
+        self, system: System, user: str, *, task: str = "answer", effort: Effort | None = None
+    ) -> LLMReply:
+        self.calls.append((system_text(system), user))
+        return LLMReply(self._responder(system_text(system), user), Usage(calls=1))
+
+    def generate_json(self, system: str, user: str, schema: dict, *, task: str) -> dict:
+        self.json_calls.append((task, user))
+        if task in self._json:
+            return self._json[task](system, user)
+        return _default_json(task)
+
+    def converse_stream(
+        self, system: System, messages: list[dict], *, memory: MemoryBackend | None
+    ) -> Iterator[ConverseEvent]:
+        self.chat_calls.append(messages)
+        before = getattr(memory, "writes", 0)
+        text = self._chat(messages, memory)
+        for word in text.split(" "):
+            yield ("text", word + " ")
+        assistant = {"role": "assistant", "content": [{"type": "text", "text": text}]}
+        writes = getattr(memory, "writes", 0) - before
+        yield ("final", ConverseResult(text, [assistant], Usage(calls=1), writes))
+
+
+def _default_json(task: str) -> dict:
+    return {
+        "multi_query": {"queries": []},
+        "decompose": {"sub_questions": []},
+        "contextualize": {"question": ""},
+        "classify_skill": {"skill": "GENERAL"},
+        "extract_claims": {"claims": []},
+        "verify_claims": {"verdicts": []},
+    }.get(task, {})
 
 
 def build_llm(settings: Settings) -> AnswerLLM:

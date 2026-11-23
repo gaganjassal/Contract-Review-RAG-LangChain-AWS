@@ -4,9 +4,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 
 class Settings(BaseSettings):
@@ -16,19 +19,51 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql://contractreview:contractreview@localhost:5432/contractreview"
 
+    # --- API keys -----------------------------------------------------------------------------
+    # Read from the environment *or* .env and handed to the SDK clients explicitly (the SDKs
+    # themselves only look at OS environment variables, which .env does not set). SecretStr keeps
+    # them out of logs and reprs. Unset -> the SDKs fall back to their own credential lookup.
+    anthropic_api_key: SecretStr | None = None
+    openai_api_key: SecretStr | None = None
+
+    # --- Generation ---------------------------------------------------------------------------
     llm_provider: Literal["anthropic", "fake"] = "anthropic"
     anthropic_model: str = "claude-opus-5-5"
-    anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    anthropic_effort: Effort = "medium"  # final answers
+    anthropic_helper_effort: Effort = "low"  # rewrites, query generation, claim checks
     anthropic_max_tokens: int = 16000
+    playbook_path: Path = REPO_ROOT / "data" / "playbook.md"
 
+    # --- Embeddings ---------------------------------------------------------------------------
     embeddings_provider: Literal["openai", "hashing"] = "openai"
     openai_embedding_model: str = "text-embedding-3-small"
     embedding_dim: int = 1536
 
-    retrieval_k: int = 5
+    # --- Retrieval ----------------------------------------------------------------------------
+    retrieval_mode: Literal["vector", "hybrid"] = "hybrid"
+    retrieval_k: int = 5  # chunks handed to the model
+    retrieval_fetch_k: int = 20  # candidates per retriever before fusion / rerank
+    # Equal weights: with unequal ones a chunk only BM25 finds can never outrank the other
+    # retriever's top ~30, so an exact identifier match gets buried (measured, see README).
+    bm25_weight: float = 0.5
+    vector_weight: float = 0.5
+    rrf_k: int = 60  # Reciprocal Rank Fusion constant
+    reranker: Literal["cross_encoder", "none"] = "cross_encoder"
+    reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    parent_expansion: bool = True  # hand the model the whole clause, not a fragment
+    multi_query: bool = False  # extra LLM call: paraphrase the question 3 ways
     min_relevance: float = 0.25
     chunk_size: int = 900
     chunk_overlap: int = 120
+
+    # --- Answer quality -----------------------------------------------------------------------
+    verify_answers: bool = True  # Chain-of-Verification after the draft
+
+    # --- Conversations ------------------------------------------------------------------------
+    history_tokens_for_rewrite: int = 1500  # trim_messages budget for the follow-up rewrite
+    clear_tool_uses_trigger_tokens: int = 30000  # server-side clearing of old memory-tool results
+    clear_tool_uses_keep: int = 3
+    compaction_trigger_tokens: int = 150000  # server-side compaction of long conversations
 
 
 @lru_cache

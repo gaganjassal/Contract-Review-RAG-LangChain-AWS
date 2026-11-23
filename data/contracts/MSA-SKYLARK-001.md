@@ -51,7 +51,7 @@ Supplier shall process personal data only on Customer's documented instructions 
 
 ## 12. Source Code Escrow
 
-Supplier shall deposit the source code of any licensed software with an independent escrow agent (the SCEA arrangement) and update the deposit within 30 days of each major release. Release events are insolvency, cessation of business and failure to support the software for 60 days.
+Supplier shall deposit the source code of any licensed software with an independent escrow agent (the SCEA arrangement, deposit reference ESC-SKYL-3165) and update the deposit within 30 days of each major release. Release events are insolvency, cessation of business and failure to support the software for 60 days.
 
 ## 13. Governing Law
 

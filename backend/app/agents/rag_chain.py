@@ -1,94 +1,166 @@
-"""Cited RAG chain in LCEL.
+"""Cited RAG chain in LCEL, used by /ask and /compare.
 
     {"question"}
-        -> RunnableParallel(context = retriever, question = passthrough)
-        -> RunnablePassthrough.assign(answer = guarded generate)
-        -> finalize (parse [doc N] citations, detect refusals)
+      -> RunnableParallel(retrieved = fetch(question), question = passthrough)
+            fetch = advanced pipeline; comparison questions are decomposed first
+      -> assign(skill = route_skill)          one skill pack, chosen per question
+      -> assign(draft = generate)             Claude, with the cached system prefix
+      -> assign(verification = CoVe)          check each claim against its cited excerpt
+      -> finalize                             citations, refusal decision, usage
 
-Two hallucination guards:
-1. Retrieval guard - if no chunk clears MIN_RELEVANCE, we refuse *without calling the LLM*.
-2. Prompt guard    - the model must reply NOT_IN_CONTEXT when the excerpts don't answer the
-                     question; an answer with no valid citation is also treated as a refusal.
+Hallucination guards (in order):
+1. Retrieval guard - nothing relevant retrieved -> refuse without calling the LLM.
+2. Prompt guard    - the model replies NOT_IN_CONTEXT when the excerpts don't answer it.
+3. Citation guard  - an answer with no valid [doc N] citation is treated as a refusal.
+4. CoVe            - claims the cited excerpts don't support are corrected or removed.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import replace
 from operator import itemgetter
 
 from langchain_core.documents import Document
-from langchain_core.prompts import PromptTemplate
 from langchain_core.retrievers import BaseRetriever
 from langchain_core.runnables import Runnable, RunnableLambda, RunnableParallel, RunnablePassthrough
 
-from app.core.llm import AnswerLLM
+from app.agents.prompts import build_user
+from app.agents.query import decompose, is_comparison
+from app.agents.skills import route_skill
+from app.agents.verification import VerificationReport, verify_answer
+from app.core.llm import AnswerLLM, LLMReply, System, Usage
 from app.services.citations import (
     REFUSAL_MESSAGE,
     REFUSAL_SENTINEL,
     is_refusal,
     resolve_citations,
 )
+from app.services.retrieval import RetrievalOptions, RetrievalPipeline
 
-SYSTEM_PROMPT = f"""You are ContractReview, a contract analyst for the legal team of Corvane
-Industries. Answer questions using ONLY the numbered contract excerpts you are given.
+Fetcher = Callable[[str], dict]
 
-Rules:
-- Cite every factual statement with the excerpt it came from, written exactly as [doc N].
-  Use several citations when several excerpts support a statement, e.g. [doc 1][doc 3].
-- Quote exact figures, notice periods and jurisdictions as they appear in the excerpt.
-- Name the contract ID and clause when you state a term.
-- If the excerpts do not contain the answer, reply with exactly {REFUSAL_SENTINEL} and nothing
-  else. Do not use outside knowledge and do not guess.
-- Be concise: a short direct answer, then the supporting detail."""
-
-USER_TEMPLATE = PromptTemplate.from_template(
-    "Contract excerpts:\n\n{context}\n\nQuestion: {question}"
+COMPARISON_NOTE = (
+    "This is a comparison question. It was split into these sub-questions to find the "
+    "excerpts:\n{subs}\nAnswer with a short Markdown table (one row per party or document, one "
+    "column per topic, a citation in every cell), then one or two sentences on the key "
+    "difference. If a party's excerpt is missing, say so in its row."
 )
 
 
-def format_context(docs: list[Document]) -> str:
-    blocks = []
-    for i, d in enumerate(docs, 1):
-        m = d.metadata
-        blocks.append(
-            f"[doc {i}] contract={m['contract_id']} version=v{m['version']} "
-            f'vendor={m.get("vendor")} clause="{m["clause_heading"]}"\n{d.page_content}'
-        )
-    return "\n\n---\n\n".join(blocks)
+def retriever_fetcher(retriever: BaseRetriever) -> Fetcher:
+    """Wrap any LangChain retriever (handy for tests and simple setups)."""
+    return lambda q: {"docs": retriever.invoke(q), "queries": [q], "sub_questions": []}
 
 
-def build_rag_chain(retriever: BaseRetriever, llm: AnswerLLM) -> Runnable:
-    def generate(inputs: dict) -> str:
-        if not inputs["context"]:
-            return REFUSAL_SENTINEL  # retrieval guard: nothing relevant, skip the LLM call
-        user = USER_TEMPLATE.format(
-            context=format_context(inputs["context"]), question=inputs["question"]
-        )
-        return llm.generate(SYSTEM_PROMPT, user)
+def pipeline_fetcher(
+    pipeline: RetrievalPipeline,
+    opts: RetrievalOptions,
+    llm: AnswerLLM,
+    *,
+    decomposition: str = "auto",  # auto | always | never
+) -> Fetcher:
+    def fetch(question: str) -> dict:
+        wants = decomposition == "always" or (decomposition == "auto" and is_comparison(question))
+        if wants:
+            subs = decompose(llm, question)
+            if len(subs) >= 2:
+                per_sub = max(2, min(opts.k, 4))
+                docs: list[Document] = []
+                seen: set[str] = set()
+                queries: list[str] = []
+                for s in subs:
+                    sub_opts = replace(
+                        opts,
+                        k=per_sub,
+                        filters=replace(opts.filters, vendor=s.vendor or opts.filters.vendor),
+                    )
+                    result = pipeline.retrieve(s.question, sub_opts)
+                    queries += result.queries
+                    for d in result.docs:
+                        if d.metadata["chunk_id"] not in seen:
+                            seen.add(d.metadata["chunk_id"])
+                            docs.append(d)
+                return {
+                    "docs": docs[:12],
+                    "queries": queries,
+                    "sub_questions": [s.__dict__ for s in subs],
+                }
+        result = pipeline.retrieve(question, opts)
+        return {"docs": result.docs, "queries": result.queries, "sub_questions": []}
 
-    def finalize(inputs: dict) -> dict:
-        answer, context = inputs["answer"], inputs["context"]
-        citations, invalid = resolve_citations(answer, context)
+    return fetch
+
+
+def build_rag_chain(
+    fetch: Fetcher,
+    llm: AnswerLLM,
+    *,
+    system: System,
+    verify: bool = True,
+    doc_type: str | None = None,
+) -> Runnable:
+    def pick_skill(x: dict):
+        return route_skill(x["question"], llm, doc_type)
+
+    def generate(x: dict) -> LLMReply:
+        docs = x["retrieved"]["docs"]
+        if not docs:
+            return LLMReply(REFUSAL_SENTINEL)  # retrieval guard: skip the LLM call
+        subs = x["retrieved"]["sub_questions"]
+        extra = ""
+        if subs:
+            extra = COMPARISON_NOTE.format(subs="\n".join(f"- {s['question']}" for s in subs))
+        user = build_user(x["question"], docs, x["skill"].skill.render(), extra)
+        return llm.generate(system, user, task="answer")
+
+    def check(x: dict) -> VerificationReport:
+        draft = x["draft"].text
+        if not verify or is_refusal(draft):
+            return VerificationReport(checked=False, answer=draft)
+        return verify_answer(llm, draft, x["retrieved"]["docs"])
+
+    def finalize(x: dict) -> dict:
+        docs = x["retrieved"]["docs"]
+        report: VerificationReport = x["verification"]
+        answer = report.answer
+        citations, invalid = resolve_citations(answer, docs)
         refused = is_refusal(answer) or not citations
+        usage = Usage().add(x["draft"].usage).add(report.usage)
         return {
-            "question": inputs["question"],
+            "question": x["question"],
             "answer": REFUSAL_MESSAGE if refused else answer,
             "refused": refused,
             "citations": [] if refused else citations,
             "invalid_citations": invalid,
-            "retrieved": [
-                {
-                    "chunk_id": d.metadata["chunk_id"],
-                    "score": d.metadata.get("score"),
-                    "clause_heading": d.metadata["clause_heading"],
-                }
-                for d in context
-            ],
+            "skill": {"name": x["skill"].skill.name, "method": x["skill"].method},
+            "verification": report.as_dict(),
+            "sub_questions": x["retrieved"]["sub_questions"],
+            "queries": x["retrieved"]["queries"],
+            "retrieved": [_debug(d) for d in docs],
+            "usage": usage.as_dict(),
         }
 
     return (
         RunnableParallel(
-            context=itemgetter("question") | retriever, question=itemgetter("question")
+            retrieved=itemgetter("question") | RunnableLambda(fetch),
+            question=itemgetter("question"),
         )
-        | RunnablePassthrough.assign(answer=RunnableLambda(generate))
+        | RunnablePassthrough.assign(skill=RunnableLambda(pick_skill))
+        | RunnablePassthrough.assign(draft=RunnableLambda(generate))
+        | RunnablePassthrough.assign(verification=RunnableLambda(check))
         | RunnableLambda(finalize)
     )
+
+
+def _debug(d: Document) -> dict:
+    m = d.metadata
+    return {
+        "chunk_id": m["chunk_id"],
+        "clause_heading": m["clause_heading"],
+        "score": m.get("score"),
+        "bm25": m.get("bm25"),
+        "fused": m.get("fused"),
+        "rerank": m.get("rerank"),
+        "parent_chunk_ids": m.get("parent_chunk_ids"),
+    }

@@ -10,7 +10,8 @@ import os
 import psycopg
 import pytest
 
-from app.agents.rag_chain import build_rag_chain
+from app.agents.prompts import build_system, load_playbook
+from app.agents.rag_chain import build_rag_chain, retriever_fetcher
 from app.core.config import REPO_ROOT, Settings
 from app.core.embeddings import build_embeddings
 from app.core.llm import build_llm
@@ -73,10 +74,14 @@ def live(database_url):
     for rel in CONTRACTS + AMENDMENTS:
         p = data_file(rel)
         ing.ingest_file(p.name, p.read_bytes())
+    # The Phase 1 baseline on purpose: plain vector retrieval, no rerank, no verification.
     retriever = ClauseRetriever(
         store=store, embeddings=emb, k=settings.retrieval_k, min_relevance=settings.min_relevance
     )
-    return build_rag_chain(retriever, build_llm(settings))
+    system = build_system(load_playbook(settings.playbook_path))
+    return build_rag_chain(
+        retriever_fetcher(retriever), build_llm(settings), system=system, verify=False
+    )
 
 
 @pytest.mark.parametrize("question, expected_contract", QUESTIONS)
