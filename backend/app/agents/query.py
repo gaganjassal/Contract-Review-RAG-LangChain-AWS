@@ -47,7 +47,10 @@ def make_query_generator(llm: AnswerLLM):
 # --------------------------------------------------------------------------- decomposition
 _COMPARE = re.compile(
     r"\b(compare|comparison|versus|vs\.?|differ|difference|better|worse|which (of|one))\b"
-    r"|\bbetween\b.+\band\b",
+    r"|\bbetween\b.+\band\b"
+    # "Which NDA lasts longer, Skylark's or Copperline's?" - a choice between named options
+    r"|\bwhich\b.+\bor\b"
+    r"|\b(longer|shorter|higher|lower|larger|smaller|stricter|earlier|later)\b.+\bor\b",
     re.IGNORECASE,
 )
 

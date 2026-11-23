@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     anthropic_helper_effort: Effort = "low"  # rewrites, query generation, claim checks
     anthropic_max_tokens: int = 16000
     playbook_path: Path = REPO_ROOT / "data" / "playbook.md"
+    golden_path: Path = REPO_ROOT / "data" / "eval" / "golden.json"
 
     # --- Embeddings ---------------------------------------------------------------------------
     embeddings_provider: Literal["openai", "hashing"] = "openai"

@@ -12,11 +12,13 @@ from app.agents.chat import ChatService
 from app.agents.prompts import build_system, load_playbook
 from app.agents.query import make_query_generator
 from app.api import ask, chat, documents
+from app.api import eval as eval_api
 from app.api.deps import Services
 from app.core import tracing
 from app.core.config import Settings, get_settings
 from app.core.embeddings import build_embeddings
 from app.core.llm import AnswerLLM, RedactingLLM, build_llm
+from app.eval.store import EvalStore
 from app.services.conversations import ConversationStore
 from app.services.ingestion import IngestionService
 from app.services.pii import PIIRedactor, PostgresVault
@@ -42,6 +44,8 @@ def create_app(
         store.init_schema()
         conversations = ConversationStore(settings.database_url)
         conversations.init_schema()
+        evals = EvalStore(settings.database_url)
+        evals.init_schema()
         emb = embeddings or build_embeddings(settings)
         model = llm or build_llm(settings)
         redactor = None
@@ -77,15 +81,17 @@ def create_app(
             conversations=conversations,
             chat=ChatService(pipeline, model, conversations, settings, system),
             system=system,
+            evals=evals,
             redactor=redactor,
         )
         yield
         tracing.flush()
 
-    app = FastAPI(title="ContractReview API", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="ContractReview API", version="0.3.0", lifespan=lifespan)
     app.include_router(documents.router)
     app.include_router(ask.router)
     app.include_router(chat.router)
+    app.include_router(eval_api.router)
 
     @app.get("/health", tags=["ops"])
     def health() -> dict:

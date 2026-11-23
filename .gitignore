@@ -24,5 +24,8 @@ build/
 .DS_Store
 Thumbs.db
 
-# Node (frontend arrives in Phase 3)
+# Node / frontend
 node_modules/
+*.tsbuildinfo
+frontend/test-results/
+frontend/playwright-report/

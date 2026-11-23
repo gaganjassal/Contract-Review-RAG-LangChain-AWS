@@ -10,6 +10,7 @@ from langchain_core.embeddings import Embeddings
 from app.agents.chat import ChatService
 from app.core.config import Settings
 from app.core.llm import AnswerLLM, System
+from app.eval.store import EvalStore
 from app.services.conversations import ConversationStore
 from app.services.ingestion import IngestionService
 from app.services.pii import PIIRedactor
@@ -28,6 +29,7 @@ class Services:
     conversations: ConversationStore
     chat: ChatService
     system: System
+    evals: EvalStore
     redactor: PIIRedactor | None = None
 
 

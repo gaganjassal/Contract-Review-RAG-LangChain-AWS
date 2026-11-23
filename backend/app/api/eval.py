@@ -1,0 +1,79 @@
+"""/eval - run the evaluation suite and read past runs (the dashboard's data source)."""
+
+from __future__ import annotations
+
+import logging
+import threading
+import traceback
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+
+from app.api.deps import Services, get_services
+from app.eval import runner
+
+router = APIRouter(prefix="/eval", tags=["eval"])
+log = logging.getLogger(__name__)
+_lock = threading.Lock()
+
+# Rough cost guide shown in the API docs and the dashboard.
+COST_HINT = {
+    "retrieval": "embeddings only + 3 small decomposition calls: well under USD 0.05",
+    "generation": "~5 Claude calls per question x 30: roughly USD 1.5-3",
+    "skills": "~5 Claude calls per routed question: roughly USD 1-2",
+    "full": "all of the above: roughly USD 3-5",
+}
+
+
+class RunRequest(BaseModel):
+    kind: Literal["retrieval", "generation", "skills", "full"] = "retrieval"
+    workers: int = Field(default=4, ge=1, le=8)
+
+
+def _execute(svc: Services, run_id: int, kind: str, workers: int) -> None:
+    try:
+        golden = runner.load_golden(svc.settings.golden_path)
+        results = runner.run(kind, svc.pipeline, svc.llm, svc.system, golden, workers=workers)
+        svc.evals.finish(run_id, results)
+    except Exception as e:  # recorded on the run, visible in the dashboard
+        log.exception("eval run %s failed", run_id)
+        svc.evals.fail(run_id, f"{type(e).__name__}: {e}\n{traceback.format_exc(limit=5)}")
+    finally:
+        _lock.release()
+
+
+@router.post("/run", status_code=status.HTTP_202_ACCEPTED)
+def start_run(req: RunRequest, svc: Services = Depends(get_services)) -> dict:
+    """Start a run in the background. Poll GET /eval/runs/{id} until status is done."""
+    if not _lock.acquire(blocking=False):
+        raise HTTPException(409, "An evaluation run is already in progress")
+    try:
+        run_id = svc.evals.start(
+            req.kind, svc.settings.release, {"kind": req.kind, "workers": req.workers}
+        )
+    except Exception:
+        _lock.release()
+        raise
+    threading.Thread(
+        target=_execute, args=(svc, run_id, req.kind, req.workers), daemon=True
+    ).start()
+    return {"id": run_id, "status": "running", "cost": COST_HINT[req.kind]}
+
+
+@router.get("/runs")
+def list_runs(svc: Services = Depends(get_services)) -> list[dict]:
+    return svc.evals.list()
+
+
+@router.get("/runs/{run_id}")
+def get_run(run_id: int, svc: Services = Depends(get_services)) -> dict:
+    run = svc.evals.get(run_id)
+    if run is None:
+        raise HTTPException(404, f"Unknown run {run_id}")
+    return run
+
+
+@router.get("/golden")
+def golden(svc: Services = Depends(get_services)) -> dict:
+    return {"questions": runner.load_golden(svc.settings.golden_path), "cost": COST_HINT}

@@ -15,6 +15,7 @@ Tables
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -434,6 +435,10 @@ class ClauseStore:
         return [SearchHit(_row_to_chunk(r), float(r["score"])) for r in rows]
 
 
+def _squash(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
 def _filters(
     contract_id: str | None, vendor: str | None, doc_type: str | None
 ) -> tuple[list[str], list]:
@@ -441,9 +446,11 @@ def _filters(
     if contract_id:
         where.append("k.contract_id = %s")
         params.append(contract_id)
-    if vendor:
-        where.append("c.vendor ILIKE %s")
-        params.append(f"%{vendor}%")
+    if vendor and (needle := _squash(vendor)):
+        # Match ignoring case, spaces and punctuation, so "Redmaple", "Red Maple" and
+        # "red-maple" all find "Red Maple Facilities Corp." (a decomposer said "Redmaple").
+        where.append("regexp_replace(lower(c.vendor), '[^a-z0-9]', '', 'g') LIKE %s")
+        params.append(f"%{needle}%")
     if doc_type:
         where.append("c.doc_type = %s")
         params.append(doc_type.upper())

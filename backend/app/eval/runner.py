@@ -349,10 +349,14 @@ def run(
     golden: list[dict],
     *,
     workers: int = 4,
+    use_llm: bool = True,
 ) -> dict:
+    """use_llm=False measures retrieval without the one stage that needs an LLM call
+    (decomposition) - e.g. when no Claude credits are available."""
     results: dict = {}
     if kind in {"retrieval", "full"}:
-        results["retrieval"] = retrieval_eval(pipeline, llm, golden)
+        specs = PIPELINES if use_llm else tuple(s for s in PIPELINES if not s.decompose)
+        results["retrieval"] = retrieval_eval(pipeline, llm, golden, specs=specs)
     if kind in {"generation", "full"}:
         results["generation"] = generation_eval(pipeline, llm, system, golden, workers=workers)
     if kind in {"skills", "full"}:
