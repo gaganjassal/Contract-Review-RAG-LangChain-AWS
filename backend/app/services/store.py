@@ -1,0 +1,299 @@
+"""Versioned clause store on PostgreSQL + pgvector (versioned CRUD with persistence).
+
+Why a small custom store instead of `langchain_postgres.PGVector`? Legal answers need *history*:
+an amendment must replace only the clauses it changes, while the old wording stays queryable for
+audit. That needs columns PGVector does not have (`is_current`, `superseded_in`) and a version
+table. The store is still exposed to LangChain as a normal retriever (see `retriever.py`).
+
+Tables
+  contracts          one row per contract, with its current version
+  contract_versions  v1 = original, v2+ = each amendment, with the clause keys it changed
+  chunks             every chunk ever ingested; only `is_current` rows are searched
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+
+import psycopg
+from pgvector.psycopg import register_vector
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from app.services.chunking import Chunk
+
+
+class ContractNotFound(LookupError):
+    pass
+
+
+class EmbeddingDimMismatch(RuntimeError):
+    pass
+
+
+@dataclass
+class SearchHit:
+    chunk: Chunk
+    score: float  # cosine similarity, 1.0 = identical
+
+
+class ClauseStore:
+    def __init__(self, database_url: str, embedding_dim: int) -> None:
+        self.database_url = database_url
+        self.dim = embedding_dim
+
+    @contextmanager
+    def _conn(self) -> Iterator[psycopg.Connection]:
+        with psycopg.connect(self.database_url, row_factory=dict_row) as conn:
+            register_vector(conn)
+            yield conn
+
+    # ------------------------------------------------------------------ schema
+    def init_schema(self) -> None:
+        with psycopg.connect(self.database_url) as conn:
+            conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+            conn.commit()
+        with self._conn() as conn:
+            conn.execute(
+                f"""
+                CREATE TABLE IF NOT EXISTS contracts (
+                    contract_id     TEXT PRIMARY KEY,
+                    title           TEXT NOT NULL,
+                    vendor          TEXT NOT NULL,
+                    doc_type        TEXT NOT NULL,
+                    effective_date  TEXT,
+                    current_version INT  NOT NULL,
+                    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+                CREATE TABLE IF NOT EXISTS contract_versions (
+                    contract_id     TEXT NOT NULL REFERENCES contracts ON DELETE CASCADE,
+                    version         INT  NOT NULL,
+                    kind            TEXT NOT NULL,           -- original | amendment
+                    source          TEXT NOT NULL,           -- uploaded file name
+                    amendment_id    TEXT,
+                    changed_clauses TEXT[] NOT NULL DEFAULT '{{}}',
+                    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    PRIMARY KEY (contract_id, version)
+                );
+                CREATE TABLE IF NOT EXISTS chunks (
+                    id             TEXT PRIMARY KEY,         -- {{contract}}::v{{n}}::c{{i}}
+                    contract_id    TEXT NOT NULL REFERENCES contracts ON DELETE CASCADE,
+                    version        INT  NOT NULL,
+                    chunk_index    INT  NOT NULL,
+                    clause_key     TEXT NOT NULL,
+                    clause_heading TEXT NOT NULL,
+                    content        TEXT NOT NULL,
+                    metadata       JSONB NOT NULL,
+                    embedding      vector({self.dim}) NOT NULL,
+                    is_current     BOOLEAN NOT NULL DEFAULT true,
+                    superseded_in  INT
+                );
+                CREATE INDEX IF NOT EXISTS chunks_current_idx
+                    ON chunks (contract_id) WHERE is_current;
+                """
+            )
+            row = conn.execute(
+                "SELECT format_type(atttypid, atttypmod) AS t FROM pg_attribute "
+                "WHERE attrelid = 'chunks'::regclass AND attname = 'embedding'"
+            ).fetchone()
+            if row and row["t"] != f"vector({self.dim})":
+                raise EmbeddingDimMismatch(
+                    f"chunks.embedding is {row['t']} but EMBEDDING_DIM={self.dim}. "
+                    "Use a fresh database or re-create the tables after changing embeddings."
+                )
+            conn.commit()
+
+    def ping(self) -> bool:
+        with self._conn() as conn:
+            conn.execute("SELECT 1")
+        return True
+
+    # ------------------------------------------------------------------ writes
+    def _insert_chunks(
+        self, conn: psycopg.Connection, chunks: list[Chunk], vectors: list[list[float]]
+    ) -> None:
+        with conn.cursor() as cur:
+            cur.executemany(
+                """
+                INSERT INTO chunks (id, contract_id, version, chunk_index, clause_key,
+                                    clause_heading, content, metadata, embedding)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (id) DO UPDATE SET
+                    content = EXCLUDED.content, metadata = EXCLUDED.metadata,
+                    embedding = EXCLUDED.embedding, clause_key = EXCLUDED.clause_key,
+                    clause_heading = EXCLUDED.clause_heading,
+                    is_current = true, superseded_in = NULL
+                """,
+                [
+                    (
+                        c.id,
+                        c.contract_id,
+                        c.version,
+                        c.index,
+                        c.clause_key,
+                        c.clause_heading,
+                        c.content,
+                        Jsonb(c.metadata),
+                        v,
+                    )
+                    for c, v in zip(chunks, vectors, strict=True)
+                ],
+            )
+
+    def upsert_original(
+        self,
+        *,
+        contract_id: str,
+        title: str,
+        vendor: str,
+        doc_type: str,
+        effective_date: str | None,
+        source: str,
+        chunks: list[Chunk],
+        vectors: list[list[float]],
+    ) -> None:
+        """Ingest version 1. Re-ingesting the same contract replaces it (and drops amendments)."""
+        with self._conn() as conn, conn.transaction():
+            conn.execute("DELETE FROM contracts WHERE contract_id = %s", (contract_id,))
+            conn.execute(
+                "INSERT INTO contracts (contract_id, title, vendor, doc_type, effective_date, "
+                "current_version) VALUES (%s, %s, %s, %s, %s, 1)",
+                (contract_id, title, vendor, doc_type, effective_date),
+            )
+            conn.execute(
+                "INSERT INTO contract_versions (contract_id, version, kind, source) "
+                "VALUES (%s, 1, 'original', %s)",
+                (contract_id, source),
+            )
+            self._insert_chunks(conn, chunks, vectors)
+
+    def apply_amendment(
+        self,
+        *,
+        contract_id: str,
+        version: int,
+        amendment_id: str | None,
+        source: str,
+        superseded_ids: list[str],
+        changed_clauses: list[str],
+        chunks: list[Chunk],
+        vectors: list[list[float]],
+    ) -> None:
+        with self._conn() as conn, conn.transaction():
+            conn.execute(
+                "UPDATE chunks SET is_current = false, superseded_in = %s "
+                "WHERE id = ANY(%s) AND is_current",
+                (version, superseded_ids),
+            )
+            self._insert_chunks(conn, chunks, vectors)
+            conn.execute(
+                "INSERT INTO contract_versions (contract_id, version, kind, source, amendment_id, "
+                "changed_clauses) VALUES (%s, %s, 'amendment', %s, %s, %s)",
+                (contract_id, version, source, amendment_id, changed_clauses),
+            )
+            conn.execute(
+                "UPDATE contracts SET current_version = %s, updated_at = now() "
+                "WHERE contract_id = %s",
+                (version, contract_id),
+            )
+
+    def delete_contract(self, contract_id: str) -> int:
+        with self._conn() as conn, conn.transaction():
+            n = conn.execute(
+                "SELECT count(*) AS n FROM chunks WHERE contract_id = %s", (contract_id,)
+            ).fetchone()["n"]
+            cur = conn.execute("DELETE FROM contracts WHERE contract_id = %s", (contract_id,))
+            if cur.rowcount == 0:
+                raise ContractNotFound(contract_id)
+        return n
+
+    # ------------------------------------------------------------------ reads
+    def get_contract(self, contract_id: str) -> dict | None:
+        with self._conn() as conn:
+            return conn.execute(
+                "SELECT * FROM contracts WHERE contract_id = %s", (contract_id,)
+            ).fetchone()
+
+    def list_contracts(self) -> list[dict]:
+        with self._conn() as conn:
+            return conn.execute(
+                """
+                SELECT c.contract_id, c.title, c.vendor, c.doc_type, c.effective_date,
+                       c.current_version,
+                       (SELECT count(*) FROM chunks k
+                         WHERE k.contract_id = c.contract_id AND k.is_current) AS current_chunks
+                FROM contracts c ORDER BY c.contract_id
+                """
+            ).fetchall()
+
+    def list_versions(self, contract_id: str) -> list[dict]:
+        with self._conn() as conn:
+            return conn.execute(
+                "SELECT version, kind, source, amendment_id, changed_clauses, created_at "
+                "FROM contract_versions WHERE contract_id = %s ORDER BY version",
+                (contract_id,),
+            ).fetchall()
+
+    def current_chunks(self, contract_id: str) -> list[Chunk]:
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT * FROM chunks WHERE contract_id = %s AND is_current "
+                "ORDER BY version, chunk_index",
+                (contract_id,),
+            ).fetchall()
+        return [_row_to_chunk(r) for r in rows]
+
+    def all_chunks(self, contract_id: str) -> list[dict]:
+        """Every chunk ever stored for a contract, with its current/superseded status."""
+        with self._conn() as conn:
+            return conn.execute(
+                "SELECT id, version, clause_heading, is_current, superseded_in FROM chunks "
+                "WHERE contract_id = %s ORDER BY version, chunk_index",
+                (contract_id,),
+            ).fetchall()
+
+    def search(
+        self,
+        vector: list[float],
+        k: int,
+        *,
+        contract_id: str | None = None,
+        vendor: str | None = None,
+        doc_type: str | None = None,
+    ) -> list[SearchHit]:
+        where, params = ["k.is_current"], []
+        if contract_id:
+            where.append("k.contract_id = %s")
+            params.append(contract_id)
+        if vendor:
+            where.append("c.vendor ILIKE %s")
+            params.append(f"%{vendor}%")
+        if doc_type:
+            where.append("c.doc_type = %s")
+            params.append(doc_type.upper())
+        sql = f"""
+            SELECT k.*, 1 - (k.embedding <=> %s::vector) AS score
+            FROM chunks k JOIN contracts c USING (contract_id)
+            WHERE {" AND ".join(where)}
+            ORDER BY k.embedding <=> %s::vector
+            LIMIT %s
+        """
+        with self._conn() as conn:
+            rows = conn.execute(sql, [vector, *params, vector, k]).fetchall()
+        return [SearchHit(_row_to_chunk(r), float(r["score"])) for r in rows]
+
+
+def _row_to_chunk(r: dict) -> Chunk:
+    return Chunk(
+        id=r["id"],
+        contract_id=r["contract_id"],
+        version=r["version"],
+        index=r["chunk_index"],
+        clause_key=r["clause_key"],
+        clause_heading=r["clause_heading"],
+        content=r["content"],
+        metadata=r["metadata"],
+    )
