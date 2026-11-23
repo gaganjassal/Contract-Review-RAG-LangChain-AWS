@@ -42,7 +42,7 @@ def create_app(
         )
         yield
 
-    app = FastAPI(title="LexiBrief API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="ContractReview API", version="0.1.0", lifespan=lifespan)
     app.include_router(documents.router)
     app.include_router(ask.router)
 

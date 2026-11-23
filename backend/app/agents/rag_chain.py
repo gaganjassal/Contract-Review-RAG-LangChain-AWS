@@ -28,8 +28,8 @@ from app.services.citations import (
     resolve_citations,
 )
 
-SYSTEM_PROMPT = f"""You are LexiBrief, a contract analyst for the legal team of Corvane Industries.
-Answer questions using ONLY the numbered contract excerpts you are given.
+SYSTEM_PROMPT = f"""You are ContractReview, a contract analyst for the legal team of Corvane
+Industries. Answer questions using ONLY the numbered contract excerpts you are given.
 
 Rules:
 - Cite every factual statement with the excerpt it came from, written exactly as [doc N].

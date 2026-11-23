@@ -1,10 +1,10 @@
-# LexiBrief — Contract Review & Legal Research Workbench
+# ContractReview — Contract Analysis & Legal Research Workbench
 
 > **Stack:** Python 3.12 · FastAPI · LangChain LCEL · Anthropic Claude · PostgreSQL + pgvector · Docker · (Phase 3) React + Vite + TS · (Phase 4) Terraform on AWS
 
 A legal team holds hundreds of contracts and amendments. Answering *"what's our indemnity cap with vendor X?"* means hours of reading, and the answer has to **cite the exact clause**. When an amendment changes a clause, **only that clause** may change, and the old wording must stay on record.
 
-LexiBrief ingests contracts into a **versioned clause store** and answers questions with **`[doc N]` citations** that point to a specific contract, version and clause.
+ContractReview ingests contracts into a **versioned clause store** and answers questions with **`[doc N]` citations** that point to a specific contract, version and clause.
 
 ## Status
 
@@ -64,7 +64,7 @@ Each section follows **concept → why it matters → where it is in the code**.
   - *Auditable:* a citation such as `MSA-SKYLARK-001::v2::c0` tells you the answer came from Amendment 1. The superseded wording is still in the table for history.
 - **Code.** `make_chunk_id`, `plan_amendment` in [`chunking.py`](backend/app/services/chunking.py); `apply_amendment` in [`store.py`](backend/app/services/store.py)
 
-| Design choice | Typical vector-store CRUD (e.g. ChromaDB) | LexiBrief (pgvector) |
+| Design choice | Typical vector-store CRUD (e.g. ChromaDB) | ContractReview (pgvector) |
 |---|---|---|
 | Update a document | delete + re-add by ID | supersede only changed clauses, keep history |
 | Version history | none | `contract_versions` table + `is_current` flag |

@@ -1,4 +1,4 @@
-"""Generate the synthetic LexiBrief corpus.
+"""Generate the synthetic ContractReview corpus.
 
 Creates, deterministically (fixed seed):
   data/contracts/   40 contracts - NDA, MSA and SOW with 10 fictional vendors, plus 10

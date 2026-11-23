@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "lexibrief"
+name = "contractreview"
 version = "0.1.0"
 description = "Contract review & legal research workbench: versioned clause store + cited RAG."
 requires-python = ">=3.12,<3.13"

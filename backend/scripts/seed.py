@@ -1,4 +1,4 @@
-"""Seed a running LexiBrief API with the synthetic corpus.
+"""Seed a running ContractReview API with the synthetic corpus.
 
     python scripts/seed.py                      # all 40 contracts + 8 amendments
     python scripts/seed.py --limit 5            # first 5 contracts only (quick smoke)

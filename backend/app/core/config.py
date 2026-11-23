@@ -14,7 +14,7 @@ class Settings(BaseSettings):
         env_file=(REPO_ROOT / ".env", ".env"), env_file_encoding="utf-8", extra="ignore"
     )
 
-    database_url: str = "postgresql://lexibrief:lexibrief@localhost:5432/lexibrief"
+    database_url: str = "postgresql://contractreview:contractreview@localhost:5432/contractreview"
 
     llm_provider: Literal["anthropic", "fake"] = "anthropic"
     anthropic_model: str = "claude-opus-5-5"

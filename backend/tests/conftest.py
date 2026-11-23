@@ -45,7 +45,7 @@ def database_url():
         import pgserver
     except ImportError:
         pytest.skip("No TEST_DATABASE_URL and pgserver is not installed")
-    tmp = tempfile.mkdtemp(prefix="lexibrief-pg-")
+    tmp = tempfile.mkdtemp(prefix="contractreview-pg-")
     server = pgserver.get_server(tmp, cleanup_mode="stop")
     try:
         yield server.get_uri()
