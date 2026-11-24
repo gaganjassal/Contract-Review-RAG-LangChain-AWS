@@ -88,8 +88,26 @@ export interface PipelineResult {
   by_category: Record<string, Record<string, number>>;
 }
 
+export interface TokenRow {
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_input_tokens: number;
+  cache_creation_input_tokens: number;
+  tokens?: number;
+  usd: number;
+}
+
 export interface EvalRun extends EvalRunSummary {
   results: {
+    tokens?: {
+      budget: number | null;
+      budget_reached: boolean;
+      blocked_calls: number;
+      total: TokenRow & { tokens: number };
+      by_task: Record<string, TokenRow & { tokens: number }>;
+      by_stage: Record<string, TokenRow>;
+    };
     retrieval?: { ks: number[]; pipelines: PipelineResult[] };
     generation?: {
       summary: Record<string, number | null>;

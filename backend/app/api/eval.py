@@ -11,30 +11,37 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.api.deps import Services, get_services
+from app.core.usage import TokenMeter
 from app.eval import runner
 
 router = APIRouter(prefix="/eval", tags=["eval"])
 log = logging.getLogger(__name__)
 _lock = threading.Lock()
 
-# Rough cost guide shown in the API docs and the dashboard.
+# Rough guide shown in the API docs and the dashboard. Every run also stops at its token cap
+# and reports the tokens and estimated cost it actually used.
 COST_HINT = {
-    "retrieval": "embeddings only + 3 small decomposition calls: well under USD 0.05",
-    "generation": "~5 Claude calls per question x 30: roughly USD 1.5-3",
-    "skills": "~5 Claude calls per routed question: roughly USD 1-2",
-    "full": "all of the above: roughly USD 3-5",
+    "retrieval": "embeddings + 3 small decomposition calls: well under USD 0.05",
+    "generation": "~5 Claude calls per question x 30 (each ~5-15k tokens)",
+    "skills": "~5 Claude calls per routed question",
+    "full": "all of the above; capped by max_tokens (default EVAL_MAX_TOKENS)",
 }
 
 
 class RunRequest(BaseModel):
     kind: Literal["retrieval", "generation", "skills", "full"] = "retrieval"
-    workers: int = Field(default=4, ge=1, le=8)
+    workers: int = Field(default=1, ge=1, le=8)
+    # Hard cap on Claude tokens for this run; None = the server default, 0 = no cap.
+    max_tokens: int | None = Field(default=None, ge=0)
 
 
-def _execute(svc: Services, run_id: int, kind: str, workers: int) -> None:
+def _execute(svc: Services, run_id: int, kind: str, workers: int, cap: int) -> None:
     try:
         golden = runner.load_golden(svc.settings.golden_path)
-        results = runner.run(kind, svc.pipeline, svc.llm, svc.system, golden, workers=workers)
+        meter = TokenMeter(budget=cap or None, label=f"eval-{run_id}")
+        results = runner.run(
+            kind, svc.pipeline, svc.llm, svc.system, golden, workers=workers, meter=meter
+        )
         svc.evals.finish(run_id, results)
     except Exception as e:  # recorded on the run, visible in the dashboard
         log.exception("eval run %s failed", run_id)
@@ -48,17 +55,25 @@ def start_run(req: RunRequest, svc: Services = Depends(get_services)) -> dict:
     """Start a run in the background. Poll GET /eval/runs/{id} until status is done."""
     if not _lock.acquire(blocking=False):
         raise HTTPException(409, "An evaluation run is already in progress")
+    cap = svc.settings.eval_max_tokens if req.max_tokens is None else req.max_tokens
     try:
         run_id = svc.evals.start(
-            req.kind, svc.settings.release, {"kind": req.kind, "workers": req.workers}
+            req.kind,
+            svc.settings.release,
+            {"kind": req.kind, "workers": req.workers, "max_tokens": cap},
         )
     except Exception:
         _lock.release()
         raise
     threading.Thread(
-        target=_execute, args=(svc, run_id, req.kind, req.workers), daemon=True
+        target=_execute, args=(svc, run_id, req.kind, req.workers, cap), daemon=True
     ).start()
-    return {"id": run_id, "status": "running", "cost": COST_HINT[req.kind]}
+    return {
+        "id": run_id,
+        "status": "running",
+        "max_tokens": cap,
+        "cost": COST_HINT[req.kind],
+    }
 
 
 @router.get("/runs")

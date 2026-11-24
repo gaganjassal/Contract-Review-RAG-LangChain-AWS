@@ -16,6 +16,7 @@ import re
 from dataclasses import dataclass, field
 
 from app.core.llm import AnswerLLM
+from app.core.usage import TokenBudgetExceeded
 
 
 @dataclass(frozen=True)
@@ -196,6 +197,8 @@ def route_skill(question: str, llm: AnswerLLM | None, doc_type: str | None = Non
             name = out.get("skill", "GENERAL")
             if name in SKILLS:
                 return SkillChoice(SKILLS[name], "llm")
+        except TokenBudgetExceeded:
+            raise
         except Exception:  # classifier failure must never break answering
             pass
     return SkillChoice(SKILLS["GENERAL"], "default")

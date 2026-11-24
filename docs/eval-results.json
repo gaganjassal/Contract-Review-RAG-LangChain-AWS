@@ -997,8 +997,8 @@
               "category": "comparison",
               "top": [
                 "NDA-SKYLARK-001#5",
-                "NDA-SKYLARK-001#preamble",
                 "NDA-SKYLARK-001#1",
+                "NDA-SKYLARK-001#preamble",
                 "NDA-SKYLARK-001#9",
                 "NDA-COPPERLINE-001#5"
               ]
@@ -1266,7 +1266,7 @@
                 "MSA-TIDEWATER-001#11",
                 "MSA-IRONBRIDGE-001#11",
                 "MSA-ORCHARD-001#11",
-                "MSA-SKYLARK-001#11"
+                "MSA-QUILLSTONE-001#11"
               ]
             },
             {
@@ -1380,8 +1380,8 @@
               "top": [
                 "SOW-BLUEHARBOR-001#5",
                 "SOW-BLUEHARBOR-001#3",
-                "SOW-BLUEHARBOR-001#preamble",
                 "SOW-BLUEHARBOR-001#2",
+                "SOW-BLUEHARBOR-001#preamble",
                 "SOW-BLUEHARBOR-001#1"
               ]
             },
@@ -2986,13 +2986,2254 @@
               ]
             }
           ]
+        },
+        {
+          "name": "full pipeline",
+          "summary": {
+            "mrr": 0.9299999999999999,
+            "recall@1": 0.85,
+            "precision@1": 0.9,
+            "hit@1": 0.9,
+            "ndcg@1": 0.9,
+            "recall@3": 0.9333333333333333,
+            "precision@3": 0.3444444444444444,
+            "hit@3": 0.9333333333333333,
+            "ndcg@3": 0.9210309917857152,
+            "recall@5": 1.0,
+            "precision@5": 0.22000000000000003,
+            "hit@5": 1.0,
+            "ndcg@5": 0.9468211789346846,
+            "recall@10": 1.0,
+            "precision@10": 0.11000000000000001,
+            "hit@10": 1.0,
+            "ndcg@10": 0.9468211789346846
+          },
+          "by_category": {
+            "amended": {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.20000000000000004,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.10000000000000002,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0
+            },
+            "comparison": {
+              "mrr": 1.0,
+              "recall@1": 0.5,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.6666666666666666,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.4000000000000001,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.20000000000000004,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0
+            },
+            "identifier": {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.20000000000000004,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.10000000000000002,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0
+            },
+            "lookup": {
+              "mrr": 0.8666666666666667,
+              "recall@1": 0.8333333333333334,
+              "precision@1": 0.8333333333333334,
+              "hit@1": 0.8333333333333334,
+              "ndcg@1": 0.8333333333333334,
+              "recall@3": 0.8333333333333334,
+              "precision@3": 0.27777777777777773,
+              "hit@3": 0.8333333333333334,
+              "ndcg@3": 0.8333333333333334,
+              "recall@5": 1.0,
+              "precision@5": 0.20000000000000004,
+              "hit@5": 1.0,
+              "ndcg@5": 0.8978088012057569,
+              "recall@10": 1.0,
+              "precision@10": 0.10000000000000002,
+              "hit@10": 1.0,
+              "ndcg@10": 0.8978088012057569
+            },
+            "paraphrase": {
+              "mrr": 0.9166666666666666,
+              "recall@1": 0.8333333333333334,
+              "precision@1": 0.8333333333333334,
+              "hit@1": 0.8333333333333334,
+              "ndcg@1": 0.8333333333333334,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 0.9384882922619097,
+              "recall@5": 1.0,
+              "precision@5": 0.20000000000000004,
+              "hit@5": 1.0,
+              "ndcg@5": 0.9384882922619097,
+              "recall@10": 1.0,
+              "precision@10": 0.10000000000000002,
+              "hit@10": 1.0,
+              "ndcg@10": 0.9384882922619097
+            }
+          },
+          "questions": [
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "L1",
+              "category": "lookup",
+              "top": [
+                "MSA-SKYLARK-001#8",
+                "MSA-SKYLARK-001#9",
+                "MSA-NORTHWIND-001#8",
+                "MSA-BLUEHARBOR-001#8",
+                "MSA-IRONBRIDGE-001#8"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "L2",
+              "category": "lookup",
+              "top": [
+                "MSA-REDMAPLE-001#9",
+                "MSA-NORTHWIND-001#9",
+                "MSA-LUMEN-001#9",
+                "MSA-QUILLSTONE-001#9",
+                "MSA-BLUEHARBOR-001#9"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "L3",
+              "category": "lookup",
+              "top": [
+                "MSA-LUMEN-001#10",
+                "SOW-LUMEN-001#8",
+                "MSA-REDMAPLE-001#10",
+                "MSA-ORCHARD-001#10",
+                "MSA-NORTHWIND-001#10"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "L4",
+              "category": "lookup",
+              "top": [
+                "MSA-COPPERLINE-001#12",
+                "NDA-COPPERLINE-001#8",
+                "SOW-COPPERLINE-001#9",
+                "MSA-COPPERLINE-001#9",
+                "MSA-COPPERLINE-001#8"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "L5",
+              "category": "lookup",
+              "top": [
+                "MSA-NORTHWIND-001#11",
+                "MSA-IRONBRIDGE-001#11",
+                "MSA-LUMEN-001#11",
+                "MSA-QUILLSTONE-001#11",
+                "MSA-TIDEWATER-001#11"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "L6",
+              "category": "lookup",
+              "top": [
+                "MSA-ORCHARD-001#4",
+                "MSA-ORCHARD-001#9",
+                "MSA-ORCHARD-001#1",
+                "MSA-ORCHARD-001#3",
+                "MSA-ORCHARD-001#6"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "L7",
+              "category": "lookup",
+              "top": [
+                "NDA-LUMEN-001#5",
+                "NDA-LUMEN-001#6",
+                "NDA-REDMAPLE-001#5",
+                "NDA-ORCHARD-001#5",
+                "MSA-LUMEN-001#9"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "L8",
+              "category": "lookup",
+              "top": [
+                "SOW-TIDEWATER-001#4",
+                "SOW-NORTHWIND-001#4",
+                "SOW-BLUEHARBOR-001#4",
+                "SOW-LUMEN-001#4",
+                "SOW-QUILLSTONE-001#4"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "L9",
+              "category": "lookup",
+              "top": [
+                "SOW-BLUEHARBOR-001#5",
+                "SOW-LUMEN-001#5",
+                "SOW-NORTHWIND-001#5",
+                "SOW-TIDEWATER-001#5",
+                "SOW-REDMAPLE-001#5"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "L10",
+              "category": "lookup",
+              "top": [
+                "EMP-004#2",
+                "EMP-009#2",
+                "EMP-006#2",
+                "EMP-002#2",
+                "EMP-007#2"
+              ]
+            },
+            {
+              "mrr": 0.2,
+              "recall@1": 0.0,
+              "precision@1": 0.0,
+              "hit@1": 0.0,
+              "ndcg@1": 0.0,
+              "recall@3": 0.0,
+              "precision@3": 0.0,
+              "hit@3": 0.0,
+              "ndcg@3": 0.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 0.38685280723454163,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 0.38685280723454163,
+              "first_relevant_rank": 5,
+              "id": "L11",
+              "category": "lookup",
+              "top": [
+                "EMP-009#6",
+                "EMP-004#6",
+                "EMP-006#6",
+                "EMP-002#6",
+                "EMP-007#6"
+              ]
+            },
+            {
+              "mrr": 0.2,
+              "recall@1": 0.0,
+              "precision@1": 0.0,
+              "hit@1": 0.0,
+              "ndcg@1": 0.0,
+              "recall@3": 0.0,
+              "precision@3": 0.0,
+              "hit@3": 0.0,
+              "ndcg@3": 0.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 0.38685280723454163,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 0.38685280723454163,
+              "first_relevant_rank": 5,
+              "id": "L12",
+              "category": "lookup",
+              "top": [
+                "EMP-004#7",
+                "EMP-009#7",
+                "EMP-006#7",
+                "EMP-007#7",
+                "EMP-002#7"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "A1",
+              "category": "amended",
+              "top": [
+                "MSA-NORTHWIND-001#8",
+                "MSA-NORTHWIND-001#9",
+                "MSA-BLUEHARBOR-001#8",
+                "MSA-TIDEWATER-001#8",
+                "MSA-IRONBRIDGE-001#8"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "A2",
+              "category": "amended",
+              "top": [
+                "MSA-SKYLARK-001#10",
+                "MSA-LUMEN-001#10",
+                "MSA-NORTHWIND-001#10",
+                "MSA-TIDEWATER-001#10",
+                "MSA-QUILLSTONE-001#10"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "A3",
+              "category": "amended",
+              "top": [
+                "MSA-QUILLSTONE-001#13",
+                "NDA-QUILLSTONE-001#8",
+                "SOW-QUILLSTONE-001#9",
+                "MSA-QUILLSTONE-001#9",
+                "MSA-QUILLSTONE-001#8"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "A4",
+              "category": "amended",
+              "top": [
+                "MSA-TIDEWATER-001#11",
+                "MSA-TIDEWATER-001#10",
+                "NDA-TIDEWATER-001#6",
+                "MSA-TIDEWATER-001#4",
+                "MSA-BLUEHARBOR-001#11"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "A5",
+              "category": "amended",
+              "top": [
+                "NDA-BLUEHARBOR-001#5",
+                "MSA-BLUEHARBOR-001#3",
+                "NDA-BLUEHARBOR-001#6",
+                "NDA-TIDEWATER-001#5",
+                "NDA-IRONBRIDGE-001#5"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "A6",
+              "category": "amended",
+              "top": [
+                "MSA-IRONBRIDGE-001#10",
+                "MSA-LUMEN-001#10",
+                "MSA-COPPERLINE-001#10",
+                "SOW-IRONBRIDGE-001#8",
+                "MSA-NORTHWIND-001#10"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "I1",
+              "category": "identifier",
+              "top": [
+                "MSA-SKYLARK-001#12",
+                "MSA-QUILLSTONE-001#12",
+                "MSA-TIDEWATER-001#12",
+                "NDA-IRONBRIDGE-001#preamble",
+                "EMP-009#preamble"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "I2",
+              "category": "identifier",
+              "top": [
+                "MSA-QUILLSTONE-001#12",
+                "MSA-TIDEWATER-001#12",
+                "MSA-SKYLARK-001#12",
+                "NDA-IRONBRIDGE-001#preamble",
+                "EMP-008#preamble"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "I3",
+              "category": "identifier",
+              "top": [
+                "MSA-TIDEWATER-001#12",
+                "MSA-QUILLSTONE-001#12",
+                "MSA-SKYLARK-001#12",
+                "NDA-IRONBRIDGE-001#preamble",
+                "NDA-BLUEHARBOR-001#preamble"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "P1",
+              "category": "paraphrase",
+              "top": [
+                "MSA-REDMAPLE-001#11",
+                "MSA-NORTHWIND-001#11",
+                "NDA-REDMAPLE-001#6",
+                "MSA-IRONBRIDGE-001#11",
+                "MSA-LUMEN-001#11"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "P2",
+              "category": "paraphrase",
+              "top": [
+                "MSA-COPPERLINE-001#10",
+                "MSA-COPPERLINE-001#9",
+                "MSA-COPPERLINE-001#4",
+                "NDA-COPPERLINE-001#5",
+                "NDA-COPPERLINE-001#9"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "P3",
+              "category": "paraphrase",
+              "top": [
+                "MSA-SKYLARK-001#12",
+                "MSA-SKYLARK-001#10",
+                "SOW-SKYLARK-001#8",
+                "NDA-SKYLARK-001#6",
+                "MSA-SKYLARK-001#8"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "P4",
+              "category": "paraphrase",
+              "top": [
+                "MSA-LUMEN-001#4",
+                "NDA-LUMEN-001#5",
+                "MSA-LUMEN-001#3",
+                "MSA-LUMEN-001#9",
+                "MSA-LUMEN-001#10"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 1.0,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "P5",
+              "category": "paraphrase",
+              "top": [
+                "MSA-IRONBRIDGE-001#6",
+                "SOW-IRONBRIDGE-001#preamble",
+                "SOW-IRONBRIDGE-001#1",
+                "SOW-IRONBRIDGE-001#9",
+                "SOW-IRONBRIDGE-001#4"
+              ]
+            },
+            {
+              "mrr": 0.5,
+              "recall@1": 0.0,
+              "precision@1": 0.0,
+              "hit@1": 0.0,
+              "ndcg@1": 0.0,
+              "recall@3": 1.0,
+              "precision@3": 0.3333333333333333,
+              "hit@3": 1.0,
+              "ndcg@3": 0.6309297535714575,
+              "recall@5": 1.0,
+              "precision@5": 0.2,
+              "hit@5": 1.0,
+              "ndcg@5": 0.6309297535714575,
+              "recall@10": 1.0,
+              "precision@10": 0.1,
+              "hit@10": 1.0,
+              "ndcg@10": 0.6309297535714575,
+              "first_relevant_rank": 2,
+              "id": "P6",
+              "category": "paraphrase",
+              "top": [
+                "EMP-009#preamble",
+                "EMP-009#3",
+                "EMP-004#3",
+                "EMP-002#3",
+                "EMP-007#3"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 0.5,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.6666666666666666,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.4,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.2,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "C1",
+              "category": "comparison",
+              "top": [
+                "MSA-REDMAPLE-001#8",
+                "MSA-LUMEN-001#8",
+                "MSA-REDMAPLE-001#9",
+                "MSA-LUMEN-001#9",
+                "SOW-REDMAPLE-001#9"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 0.5,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.6666666666666666,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.4,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.2,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "C2",
+              "category": "comparison",
+              "top": [
+                "MSA-NORTHWIND-001#11",
+                "MSA-TIDEWATER-001#11",
+                "MSA-NORTHWIND-001#10",
+                "MSA-TIDEWATER-001#10",
+                "NDA-NORTHWIND-001#6"
+              ]
+            },
+            {
+              "mrr": 1.0,
+              "recall@1": 0.5,
+              "precision@1": 1.0,
+              "hit@1": 1.0,
+              "ndcg@1": 1.0,
+              "recall@3": 1.0,
+              "precision@3": 0.6666666666666666,
+              "hit@3": 1.0,
+              "ndcg@3": 1.0,
+              "recall@5": 1.0,
+              "precision@5": 0.4,
+              "hit@5": 1.0,
+              "ndcg@5": 1.0,
+              "recall@10": 1.0,
+              "precision@10": 0.2,
+              "hit@10": 1.0,
+              "ndcg@10": 1.0,
+              "first_relevant_rank": 1,
+              "id": "C3",
+              "category": "comparison",
+              "top": [
+                "NDA-SKYLARK-001#5",
+                "NDA-COPPERLINE-001#5",
+                "MSA-SKYLARK-001#3",
+                "MSA-COPPERLINE-001#3",
+                "NDA-SKYLARK-001#6"
+              ]
+            }
+          ]
         }
       ]
+    },
+    "generation": {
+      "summary": {
+        "accuracy": 0.9666666666666667,
+        "faithfulness": 0.9866995073891626,
+        "relevancy": 3.966666666666667,
+        "refusal_rate": 0.03333333333333333,
+        "revision_rate": 0.1,
+        "cites_relevant": 0.9666666666666667
+      },
+      "by_category": {
+        "amended": {
+          "accuracy": 1.0,
+          "n": 6
+        },
+        "comparison": {
+          "accuracy": 1.0,
+          "n": 3
+        },
+        "identifier": {
+          "accuracy": 1.0,
+          "n": 3
+        },
+        "lookup": {
+          "accuracy": 1.0,
+          "n": 12
+        },
+        "paraphrase": {
+          "accuracy": 0.8333333333333334,
+          "n": 6
+        }
+      },
+      "usage": {
+        "input_tokens": 35071,
+        "output_tokens": 20288,
+        "cache_read_input_tokens": 304790,
+        "cache_creation_input_tokens": 10510,
+        "calls": 33
+      },
+      "answered": 30,
+      "skipped": 0,
+      "questions": [
+        {
+          "id": "L1",
+          "category": "lookup",
+          "question": "What is the indemnity cap in the Skylark MSA?",
+          "expected": [
+            "USD 2,000,000"
+          ],
+          "answer": "**The cap is USD 2,000,000, and infringement claims are uncapped** (MSA-SKYLARK-001 v1, clause 8 \"Indemnification\") [doc 1].\n\n**Details**\n- **Scope:** The Supplier indemnifies Customer against third-party claims arising from \"Supplier's negligence, wilful misconduct or infringement of intellectual property rights\" [doc 1].\n- **Cap:** \"Supplier's total indemnity obligation is capped at USD 2,000,000\" [doc 1].\n- **Uncapped claims:** Claims of infringement are uncapped [doc 1].\n- **Link to the liability cap:** Clause 9 carves indemnity obligations out of the general liability limit of \"2 times the Fees paid in the 12 months before the claim\" [doc 2].\n\n**Playbook assessment (MSA \u2013 Indemnification)**\n- The scope matches the preferred position: negligence, wilful misconduct and IP infringement.\n- IP infringement is uncapped, which also matches.\n- The USD 2,000,000 cap meets the preferred USD 1,000,000 floor. However, the preferred cap is the *higher* of USD 1,000,000 or 2x annual fees. The excerpts don't show Skylark's annual fees, so I can't confirm the cap meets 2x fees. It does, provided annual fees are no more than USD 1,000,000.\n- No red flags appear in the excerpt. There is no mutual indemnity, IP is not capped, and there is no data-breach carve-out.",
+          "correct": true,
+          "faithfulness": 0.8571428571428571,
+          "relevancy": 4,
+          "relevancy_reason": "The answer leads with the indemnity cap (USD 2,000,000, with infringement uncapped), which directly answers the question. The scope, the link to the clause 9 liability cap and the playbook assessment go beyond what was asked. The liability-cap carve-out adds useful context, but the playbook evaluation and red-flag review are extra material the question did not request.",
+          "refused": false,
+          "revised": true,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 2678,
+            "output_tokens": 1483,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 10510,
+            "calls": 2
+          }
+        },
+        {
+          "id": "L2",
+          "category": "lookup",
+          "question": "What is the limitation of liability in the Redmaple MSA?",
+          "expected": [
+            "3 times"
+          ],
+          "answer": "**Each party's total liability is capped at 3 times the Fees paid in the 12 months before the claim.** Indemnity obligations and breaches of confidentiality are carved out, and neither party is liable for indirect or consequential losses (MSA-REDMAPLE-001 v1, clause 9) [doc 1].\n\n**Clause text** (MSA-REDMAPLE-001 v1, clause 9) [doc 1]:\n> \"Except for indemnity obligations and breaches of confidentiality, each party's total liability is limited to 3 times the Fees paid in the 12 months before the claim. Neither party is liable for indirect or consequential losses.\"\n\n**Playbook assessment (MSA \u2013 Limitation of Liability)**\n- **Cap:** The playbook prefers 2x fees paid in the prior 12 months. The 3x cap [doc 1] is higher than that. This gives Corvane more recovery, but because the cap is mutual, Corvane's own exposure is also higher.\n- **Carve-outs:** The playbook prefers carve-outs for indemnity, confidentiality and data protection breaches. The clause carves out only indemnity and confidentiality [doc 1]. It has **no data protection carve-out**, so it does not match the preferred position.\n- **Consequential loss:** The clause excludes \"indirect or consequential losses\" [doc 1]. It does not say whether lost data counts as consequential. The playbook lists treating lost data as consequential loss as a red flag, so this should be clarified. Because this is an MSA, a confirmed red flag here must be escalated to the General Counsel.\n\n**Wording changes to reach the preferred position**\n1. Change \"3 times\" to \"2 times\", if Corvane wants the playbook cap rather than the higher mutual cap.\n2. Change \"Except for indemnity obligations and breaches of confidentiality\" to \"Except for indemnity obligations, breaches of confidentiality and breaches of data protection obligations\".\n3. Add after the consequential-loss sentence: \"Loss or corruption of data is not an indirect or consequential loss.\"",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "The answer opens by stating the liability cap, carve-outs and consequential-loss exclusion directly, then quotes the clause, which fully answers the question. The playbook assessment and suggested redline wording go beyond what was asked and add substantial padding, though they relate to the topic.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 1059,
+            "output_tokens": 1042,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "L3",
+          "category": "lookup",
+          "question": "How many days' notice is needed to terminate the Lumen Grove MSA for convenience?",
+          "expected": [
+            "60 days"
+          ],
+          "answer": "**60 days' written notice**, and either party may use this right (MSA-LUMEN-001 v1, clause 10) [doc 1].\n\n**Termination terms (MSA-LUMEN-001 v1, clause 10)**\n- **For convenience:** \"Either party may terminate this Agreement for convenience on 60 days' written notice\" [doc 1].\n- **For breach:** Either party may terminate immediately if the other commits a material breach that is not cured within 30 days of written notice [doc 1].\n\n**Playbook assessment**\n- **Preferred position: not met.** Corvane's 60-day notice is acceptable. However, the playbook also wants the supplier to have no right to terminate for convenience during the initial term. Here the right is mutual [doc 1].\n- **Fallback position: not shown.** Mutual termination for convenience is acceptable only if the supplier gives transition assistance at current rates. The excerpt does not mention transition assistance [doc 1].\n- **Red flags: none in this excerpt.** The notice period is not over 90 days, and the excerpt contains no termination fee or suspension right [doc 1].\n- **Change needed to reach the preferred position:** Limit the convenience right to Corvane. For example, replace \"Either party may terminate this Agreement for convenience\" with wording that gives the right to Corvane only, at least during the initial term.\n\n**Related SOW**\nSOW-LUMEN-001 v1, clause 8 lets the Customer terminate that SOW on 15 days' written notice, paying for work performed up to the termination date [doc 2]. This applies to the SOW, not the MSA. The excerpt does not say which MSA governs the SOW, so I can't confirm it falls under MSA-LUMEN-001 [doc 2].",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 3,
+          "relevancy_reason": "The opening line gives the direct answer (60 days' written notice). Most of what follows was not asked for: breach termination terms, a full playbook assessment with suggested redlines, and SOW termination details. The SOW note helps avoid confusion, but the playbook analysis is padding for a simple factual question.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 944,
+            "output_tokens": 959,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "L4",
+          "category": "lookup",
+          "question": "What is the governing law of the Copperline MSA?",
+          "expected": [
+            "New York"
+          ],
+          "answer": "The Copperline MSA is governed by **the laws of the State of New York**, and \"the courts of that jurisdiction have exclusive jurisdiction over any dispute\" (MSA-COPPERLINE-001 v1, clause 12) [doc 1].\n\n**Playbook assessment:** New York law matches the preferred position. However, the preferred forum is the courts of New York County specifically, while the clause says only \"the courts of that jurisdiction\" [doc 1]. To match the preferred position fully, change \"the courts of that jurisdiction\" to \"the courts of New York County, New York\".",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "The answer directly states the governing law (New York) with a citation, which fully answers the question. The playbook assessment and suggested forum revision go beyond what was asked; they are relevant but count as some padding.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 981,
+            "output_tokens": 387,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "L5",
+          "category": "lookup",
+          "question": "Within how many hours must Northwind notify us of a personal data breach?",
+          "expected": [
+            "24 hours"
+          ],
+          "answer": "**Within 24 hours of Northwind becoming aware of the breach.** This is set by MSA-NORTHWIND-001 v1, clause 11 (Data Protection) [doc 1].\n\n- **Contract term:** Northwind \"shall notify Customer of any personal data breach within 24 hours of becoming aware of it\" [doc 1]. The same clause limits Northwind to processing personal data \"only on Customer's documented instructions\" [doc 1].\n- **Playbook assessment:** The MSA preferred position is breach notice within 48 hours and processing only on instructions. Clause 11 meets that position and gives a shorter notice period than required. No red flag applies to the notification deadline. The excerpt does not cover sub-processor listing or approval, so that part of the preferred position cannot be checked from this clause.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "The answer leads with exactly what was asked: within 24 hours of Northwind becoming aware of the breach, citing the clause. It then adds unrequested material: the processing-on-instructions term, a playbook comparison, and a sub-processor note. That context is relevant but goes beyond the question, so there is some padding.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 927,
+            "output_tokens": 379,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "L6",
+          "category": "lookup",
+          "question": "What are the payment terms in the Orchard Lane MSA?",
+          "expected": [
+            "60 days"
+          ],
+          "answer": "**Undisputed invoices are payable within 60 days of receipt, late amounts accrue interest at 1 percent per month, and Corvane may withhold disputed amounts in good faith** (MSA-ORCHARD-001 v1, clause 4) [doc 1].\n\n**Terms**\n- **Payment period:** \"Customer shall pay undisputed invoices within 60 days of receipt.\" [doc 1]\n- **Late interest:** \"Late amounts accrue interest at 1 percent per month.\" [doc 1]\n- **Disputed amounts:** Corvane \"may withhold disputed amounts in good faith while the parties resolve the dispute.\" [doc 1]\n- **Fees:** \"Fees\" means the amounts payable under Clause 4 (MSA-ORCHARD-001 v1, clause 1) [doc 3].\n\n**Playbook assessment (MSA - Payment Terms)**\n- **Payment period:** The playbook prefers Net 45. Net 60 differs from that position, but it gives Corvane longer to pay, so it is more favourable to Corvane. No change is needed.\n- **Good-faith withholding:** This matches the preferred position.\n- **Interest:** The red flag is interest *above* 1 percent per month. At exactly 1 percent, this clause sits at the limit and is not a red flag.\n- **Escalation:** None is needed for this clause.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "The answer opens with the payment terms: 60 days, 1% monthly interest, and good-faith withholding of disputed amounts. The terms breakdown backs this up with citations. The playbook assessment goes beyond what was asked and adds some padding, though it is relevant context. The Fees definition is also marginal.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 1042,
+            "output_tokens": 768,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "L7",
+          "category": "lookup",
+          "question": "How long do confidentiality obligations survive in the Lumen Grove NDA?",
+          "expected": [
+            "2 years"
+          ],
+          "answer": "**2 years after termination, and indefinitely for trade secrets** (NDA-LUMEN-001 v1, clause 5 Term) [doc 1].\n\n**Playbook assessment:**\n- **Survival period:** 2 years is below the preferred minimum of 3 years. It meets the fallback position only if this NDA covers a low-sensitivity evaluation. Otherwise, escalate and request a change to \"survive for 3 years after termination.\"\n- **Trade secrets:** Indefinite protection matches the preferred position.\n\n**Related terms:**\n- The Agreement itself lasts \"2 years from the Effective Date\" [doc 1].\n- The receiving party must return or destroy all Confidential Information \"within 15 days\" on request and confirm this in writing (NDA-LUMEN-001 v1, clause 6 Return of Materials) [doc 2]. This means the return-or-destroy red flag does not apply.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "The first line answers the question directly: 2 years after termination, and indefinitely for trade secrets. The playbook assessment is somewhat relevant, but it goes beyond what was asked. The related terms about the agreement's duration and the return of materials are padding.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "NDA",
+          "usage": {
+            "input_tokens": 879,
+            "output_tokens": 517,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "L8",
+          "category": "lookup",
+          "question": "What is the fixed fee in the Tidewater statement of work?",
+          "expected": [
+            "USD 140,000"
+          ],
+          "answer": "The fixed fee is **USD 140,000** (SOW-TIDEWATER-001 v1, clause 4 \"Fees\") [doc 1].\n\n- **Invoicing:** 30 percent at kickoff, 40 percent at design approval and 30 percent at final acceptance [doc 1].\n- **Governing MSA:** The excerpt doesn't name the MSA this SOW falls under. The playbook requires every SOW to name its MSA, so please check the full SOW to confirm this.\n- **Amendments:** None appear in the excerpts, so v1 is the version cited.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "Directly answers with the fixed fee (USD 140,000) and cites the source. The invoicing split is closely related, but the notes on the governing MSA and amendments are extra material the question didn't ask for.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 916,
+            "output_tokens": 321,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "L9",
+          "category": "lookup",
+          "question": "How many business days does Corvane have to accept deliverables under the Blue Harbor SOW?",
+          "expected": [
+            "20 business days"
+          ],
+          "answer": "**20 business days.** Under SOW-BLUEHARBOR-001 v1, clause 5 (Acceptance), \"Customer shall accept or reject each deliverable within 20 business days of delivery\" [doc 1].\n\n**Details**\n- **Deemed acceptance:** \"A deliverable not rejected in writing within that period is deemed accepted\" [doc 1].\n- **Governing MSA:** The excerpt does not name the MSA this SOW falls under, so I can't confirm which MSA governs.\n\n**Playbook assessment (SOW \u2013 Acceptance)**\n- **Testing period:** 20 business days exceeds the preferred minimum of 15, so it meets the preferred position.\n- **Deemed acceptance:** This does not meet the preferred position. The playbook allows deemed acceptance only after a written reminder, but clause 5 deems acceptance automatically when the period ends [doc 1]. This is not a red flag, because acceptance is not deemed on delivery.\n- **Wording to change:** Replace \"is deemed accepted\" with language such as \"is deemed accepted only if Customer fails to accept or reject it within [X] business days after receiving a written reminder from Supplier.\"",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "The answer opens with the direct figure, 20 business days, and cites the clause, so the question is fully answered up front. Deemed acceptance is closely related and useful. The playbook assessment and suggested redline go well beyond what was asked, and the note about the governing MSA is unrequested padding.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 937,
+            "output_tokens": 613,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "L10",
+          "category": "lookup",
+          "question": "What is the base salary in employment agreement EMP-004?",
+          "expected": [
+            "USD 135,000"
+          ],
+          "answer": "The base salary is USD 135,000 per year, paid in equal instalments on the regular payroll schedule and reviewed annually (EMP-004 v1, clause 2 Compensation) [doc 1].",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 5,
+          "relevancy_reason": "The answer gives the base salary for EMP-004 directly and cites the clause it comes from. The brief notes on payment schedule and annual review are relevant context rather than padding.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "EMPLOYMENT",
+          "usage": {
+            "input_tokens": 724,
+            "output_tokens": 68,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "L11",
+          "category": "lookup",
+          "question": "How long is the non-solicitation period in EMP-007?",
+          "expected": [
+            "6 months"
+          ],
+          "answer": "**6 months** after employment ends (EMP-007 v1, clause 6 Non-Solicitation) [doc 5].\n\n- **Scope:** The Employee shall not solicit Company employees or customers \"with whom the Employee dealt\" [doc 5].\n- **Playbook assessment:** This does not meet the preferred position of 12 months. It matches the **fallback** position, but only if the employee holds a junior role. The excerpt does not state the role, so confirm it before accepting.\n- **Non-compete:** None appears in the excerpt provided [doc 5].",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "The answer leads with the requested duration (6 months) and cites its source, which fully answers the question. It then adds scope details, a playbook assessment and a note about the absence of a non-compete. These were not asked for, though the playbook context is arguably useful. The extra material is mild padding beyond the direct question.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "EMPLOYMENT",
+          "usage": {
+            "input_tokens": 754,
+            "output_tokens": 275,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "L12",
+          "category": "lookup",
+          "question": "How much notice must either party give to end employment under EMP-002?",
+          "expected": [
+            "2 weeks"
+          ],
+          "answer": "2 weeks' written notice; the Company may pay salary in lieu of notice (EMP-002 v1, clause 7 Termination) [doc 5].",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 5,
+          "relevancy_reason": "The answer states the notice period directly (2 weeks' written notice) and cites the clause. The brief note on pay in lieu of notice is relevant to ending employment and doesn't count as padding.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "EMPLOYMENT",
+          "usage": {
+            "input_tokens": 685,
+            "output_tokens": 52,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "A1",
+          "category": "amended",
+          "question": "What is the current indemnity cap in the Northwind MSA?",
+          "expected": [
+            "USD 3,500,000"
+          ],
+          "answer": "**The current indemnity cap is USD 3,500,000, and it now also covers infringement claims, so no claims are carved out (uncapped)** (MSA-NORTHWIND-001 v2, clause 8. Indemnification) [doc 1].\n\n**Details**\n- **Scope:** Northwind Analytics Ltd. must defend and indemnify Corvane against third-party claims arising from \"Supplier's negligence, wilful misconduct or infringement\" [doc 1].\n- **Cap:** \"Supplier's total indemnity obligation is capped at USD 3,500,000\" [doc 1].\n- **Carve-outs:** None. The clause says \"claims of infringement are now subject to the same cap\" [doc 1]. The word \"now\" suggests v2 changed this from an earlier version. That earlier version is not among the excerpts, so I cannot confirm what it said.\n\n**Playbook assessment**\n- **Red flag:** The playbook flags \"caps that include IP infringement\" and prefers IP infringement to be uncapped. For an MSA, any red flag on Indemnification must go to the General Counsel before signature.\n- **Cap level:** USD 3,500,000 is above the preferred minimum of USD 1,000,000. The preferred position, however, is the *higher* of USD 1,000,000 or 2x annual fees. The excerpts do not state Northwind's annual fees, so I cannot confirm whether the cap meets that test.\n- **Wording to change for the preferred position:** Replace \"and claims of infringement are now subject to the same cap\" with wording that leaves infringement claims uncapped, for example \"except for claims of infringement, which are uncapped.\"",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "The answer states the cap (USD 3,500,000) up front, which is what was asked. The scope and carve-out details are relevant context. The playbook assessment and suggested redline go beyond the question, adding padding. The opening line also says \"no claims are carved out (uncapped),\" which is muddled wording, though it does not undermine the direct answer.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 1108,
+            "output_tokens": 746,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "A2",
+          "category": "amended",
+          "question": "What notice period applies to terminating the Skylark MSA for convenience?",
+          "expected": [
+            "120 days"
+          ],
+          "answer": "**120 days' written notice**, available to either party (MSA-SKYLARK-001 v2, clause 10 \"Termination\") [doc 1].\n\n- **For convenience:** \"Either party may terminate this Agreement for convenience on 120 days' written notice.\" [doc 1]\n- **For breach:** Either party may terminate immediately if the other commits a material breach that is not cured within 30 days of written notice. [doc 1]\n\n**Playbook assessment (MSA \u2013 Termination):** This is a **red flag**.\n- The 120-day notice period exceeds the playbook's 90-day red-flag threshold.\n- It misses the preferred position, which is Corvane terminating on no more than 60 days' notice with no supplier convenience right during the initial term.\n- It also misses the fallback, which is mutual termination on 90 days' notice with transition assistance at current rates.\n\nUnder the playbook, red flags must be escalated to the General Counsel before signature.\n\nTo reach the preferred position, change \"Either party may terminate this Agreement for convenience on 120 days' written notice\" so that only Corvane may terminate for convenience, on no more than 60 days' notice.\n\nThe excerpt is version v2. It does not show whether an amendment changed this clause.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "The answer leads with the requested notice period (120 days' written notice, available to either party) and cites the clause. It then adds content that wasn't asked for: the breach termination terms, a full playbook red-flag assessment, escalation requirements and redline suggestions. Some of this may help, but it goes well beyond the question.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 961,
+            "output_tokens": 662,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "A3",
+          "category": "amended",
+          "question": "Which law governs the Quillstone MSA?",
+          "expected": [
+            "England and Wales"
+          ],
+          "answer": "The Quillstone MSA is governed by **the laws of England and Wales**, and **the courts of London have exclusive jurisdiction** over any dispute (MSA-QUILLSTONE-001 v2, clause 13) [doc 1].\n\n- **Playbook assessment:** The playbook prefers New York law and New York County courts. England and Wales is a fallback position only with General Counsel approval, so this clause needs **General Counsel approval** before signature.\n- **SOW:** SOW-QUILLSTONE-001 v1 is governed by MSA-QUILLSTONE-001, and the MSA prevails if they conflict (clause 9) [doc 3].\n- **NDA:** The Quillstone NDA has a different governing law, \"the laws of the State of Delaware\" (NDA-QUILLSTONE-001 v1, clause 8) [doc 2]. The two agreements are not aligned.",
+          "correct": true,
+          "faithfulness": 0.8571428571428571,
+          "relevancy": 4,
+          "relevancy_reason": "The answer opens by directly naming the governing law, England and Wales, with a citation, which is exactly what was asked. The jurisdiction and playbook notes are reasonable context, but the SOW and NDA bullets go beyond the question and add some padding.",
+          "refused": false,
+          "revised": true,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 2128,
+            "output_tokens": 887,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 2
+          }
+        },
+        {
+          "id": "A4",
+          "category": "amended",
+          "question": "How quickly must Tidewater report a personal data breach?",
+          "expected": [
+            "24 hours"
+          ],
+          "answer": "**Tidewater must notify Corvane of any personal data breach within 24 hours.** [doc 1]\n\n**Contracts in the excerpts:**\n- MSA-TIDEWATER-001, v1 and v2 (Tidewater Data Systems Ltd.) [doc 1][doc 2][doc 4]\n- NDA-TIDEWATER-001, v1 (Tidewater Data Systems Ltd.) [doc 3]\n- MSA-BLUEHARBOR-001, v1 (Blue Harbor Logistics LLC) [doc 5]\n\n**Supporting detail:**\n- **Source:** MSA-TIDEWATER-001 v2, Clause 11 (Data Protection), states that the Supplier \"shall notify Customer of any personal data breach within 24 hours.\" [doc 1]\n- **Processing:** The same clause also limits processing of personal data to \"Customer's documented instructions.\" [doc 1]\n- **Version caveat:** The excerpts include only the v2 Data Protection clause. They do not show whether v1 had a different breach-notification period.\n- **Blue Harbor's term is separate:** The \"48 hours of becoming aware of it\" wording is in MSA-BLUEHARBOR-001 v1, Clause 11, and does not apply to Tidewater. [doc 5]\n\n**Playbook assessment (MSA \u2013 Data Protection):**\n- **Matches the preferred position.** The playbook prefers breach notice within 48 hours and processing only on instructions. Tidewater's 24-hour deadline is stricter than that, and it meets the instructions-only requirement. [doc 1]\n- **No red flag.** A breach-notification deadline is present. [doc 1]\n- **Not covered:** The excerpt does not address sub-processor listing or approval, offshore transfers, or audit rights. These would need to be checked in the full clause.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 3,
+          "relevancy_reason": "The first line answers the question directly: Tidewater must notify within 24 hours. Some of what follows is useful, namely the clause citation and the caveat that only v2 is shown. The rest is padding: the list of contracts in the excerpts, the processing-instructions detail, the playbook assessment and the out-of-scope items. That extra material outweighs the answer itself.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "GENERAL",
+          "usage": {
+            "input_tokens": 702,
+            "output_tokens": 828,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "A5",
+          "category": "amended",
+          "question": "How many years does the Blue Harbor NDA last?",
+          "expected": [
+            "7 years"
+          ],
+          "answer": "**The Blue Harbor NDA lasts 7 years from the Effective Date** (NDA-BLUEHARBOR-001 v2, clause 5 Term) [doc 1].\n\n- **Survival after termination:** Confidentiality obligations survive for 7 years after termination, and indefinitely for trade secrets [doc 1].\n- **Playbook check:** This meets the preferred position of at least 3 years' survival with indefinite protection for trade secrets.\n- **Version note:** This term comes from v2. The only v1 excerpt provided is clause 6 Return of Materials [doc 3], so I can't confirm whether v1 had a different term.\n- **Don't confuse with the MSA:** The separate Blue Harbor MSA (MSA-BLUEHARBOR-001 v1, clause 3 Term) runs for 5 years and renews automatically [doc 2].",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "Opens with a direct answer: 7 years from the Effective Date. The survival detail is relevant, and the MSA disambiguation is arguably useful. The playbook check and version note go beyond the question and add padding.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "NDA",
+          "usage": {
+            "input_tokens": 868,
+            "output_tokens": 423,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "A6",
+          "category": "amended",
+          "question": "What termination for convenience notice does the Ironbridge MSA require now?",
+          "expected": [
+            "45 days"
+          ],
+          "answer": "**45 days' written notice, available to either party** (MSA-IRONBRIDGE-001 v3, clause 10) [doc 1].\n\n**Termination terms**\n- **For convenience:** \"Either party may terminate this Agreement for convenience on 45 days' written notice.\" [doc 1]\n- **For breach:** \"Either party may terminate immediately for an uncured material breach after 15 days' written notice.\" [doc 1]\n\nv3 is the version in the excerpts [doc 1]. No earlier version is provided, so I can't say whether an amendment changed this clause.\n\n**Related SOW term:** SOW-IRONBRIDGE-001 v1, clause 8 lets the Customer terminate the SOW on \"15 days' written notice,\" paying for work performed up to the termination date [doc 4]. This covers the SOW only and does not change the MSA's 45-day convenience notice. The SOW excerpt does not name its governing MSA, so that link should be confirmed.\n\n**Playbook assessment (MSA \u2013 Termination)**\n- **Preferred position: not met.** Corvane's 45-day notice is within the 60-day limit, but the supplier can also terminate for convenience. The playbook says the supplier should not be able to do so during the initial term.\n- **Fallback position: not shown to be met.** Mutual convenience termination is acceptable only with 90 days' notice and transition assistance at current rates. Clause 10 does not provide for transition assistance [doc 1].\n- **Red flags: none in this excerpt.** The notice period is not over 90 days, and no termination fee or suspension right appears.\n- **Wording change to reach the preferred position:** Replace \"Either party may terminate this Agreement for convenience\" with \"Corvane may terminate this Agreement for convenience,\" and add that the supplier may not terminate for convenience during the initial term.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 3,
+          "relevancy_reason": "Opens with the direct answer: 45 days' written notice, available to either party, under clause 10. It also handles the word \"now\" by noting that v3 is the only version available. Much of the rest goes beyond the question: the breach termination term, the SOW termination term, a full playbook assessment, and suggested redlines. That padding outweighs the core answer.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 935,
+            "output_tokens": 986,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "I1",
+          "category": "identifier",
+          "question": "Which contract has escrow deposit reference 3165?",
+          "expected": [
+            "ESC-SKYL-3165"
+          ],
+          "answer": "**MSA-SKYLARK-001 v1** (Skylark Cloud Services Inc.), clause 12 \"Source Code Escrow,\" uses deposit reference **ESC-SKYL-3165** [doc 1].\n\n**Clause 12 terms** [doc 1]:\n- **Escrow arrangement:** The supplier must deposit the source code of any licensed software with an independent escrow agent under the SCEA arrangement.\n- **Updates:** The supplier must update the deposit \"within 30 days of each major release.\"\n- **Release events:** Insolvency, cessation of business, and \"failure to support the software for 60 days.\"\n\n**Playbook assessment (MSA \u2013 Source Code Escrow):**\n- **Release triggers:** These match the preferred position, which calls for release on insolvency or 60 days without support. They also avoid the red flag of release on insolvency only.\n- **Verification:** The excerpt does not mention annual deposit verification or verification rights. The playbook prefers annual verification and treats missing verification rights as a red flag, so this should be confirmed against the full clause.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 3,
+          "relevancy_reason": "The first line answers the question directly: MSA-SKYLARK-001 v1 with reference ESC-SKYL-3165. The rest is unrequested padding: a breakdown of the clause 12 terms and a playbook assessment of release triggers and verification rights.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 1221,
+            "output_tokens": 497,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "I2",
+          "category": "identifier",
+          "question": "Which contract has escrow deposit reference 3008?",
+          "expected": [
+            "ESC-QUIL-3008"
+          ],
+          "answer": "**MSA-QUILLSTONE-001** (v1, clause 12 \"Source Code Escrow\"), with Quillstone Software GmbH, uses deposit reference **ESC-QUIL-3008** [doc 1].\n\n**Clause terms** [doc 1]:\n- **Deposit:** The supplier must deposit the source code of any licensed software with an independent escrow agent under \"the SCEA arrangement.\"\n- **Updates:** The deposit must be updated \"within 30 days of each major release.\"\n- **Release events:** \"insolvency, cessation of business and failure to support the software for 60 days.\"\n\n**Playbook assessment:** The release triggers match the preferred position (insolvency or 60 days without support) and avoid the \"insolvency only\" red flag. However, the excerpt does not mention annual verification of deposits or any verification rights. Missing verification rights is a playbook red flag, so this should be confirmed elsewhere in the contract before the clause is treated as preferred.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "The answer directly identifies the contract (MSA-QUILLSTONE-001) with the matching reference, which fully answers the question. The clause terms and playbook assessment go beyond what was asked and add unrequested padding.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 1219,
+            "output_tokens": 433,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "I3",
+          "category": "identifier",
+          "question": "Which contract has escrow deposit reference 8197?",
+          "expected": [
+            "ESC-TIDE-8197"
+          ],
+          "answer": "**MSA-TIDEWATER-001** (v1), with Tidewater Data Systems Ltd., has escrow deposit reference **ESC-TIDE-8197** [doc 1].\n\n- **Clause 12 (Source Code Escrow):** The supplier must deposit source code of any licensed software with an independent escrow agent under \"the SCEA arrangement, deposit reference ESC-TIDE-8197\" [doc 1].\n- **Updates:** The deposit must be updated \"within 30 days of each major release\" [doc 1].\n- **Release events:** \"insolvency, cessation of business and failure to support the software for 60 days\" [doc 1].\n\nThe other escrow references in the excerpts are different: ESC-QUIL-3008 for MSA-QUILLSTONE-001 [doc 2] and ESC-SKYL-3165 for MSA-SKYLARK-001 [doc 3].",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "Directly identifies the contract (MSA-TIDEWATER-001) with the matching reference up front. Adds some extra detail (clause terms, other references) beyond what was asked, which is mild padding but supports disambiguation.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 1259,
+            "output_tokens": 408,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "P1",
+          "category": "paraphrase",
+          "question": "If Redmaple loses our customers' personal information, how soon do they have to tell us?",
+          "expected": [
+            "72 hours"
+          ],
+          "answer": "**Red Maple must notify Corvane of any personal data breach within 72 hours of becoming aware of it** (MSA-REDMAPLE-001 v1, clause 11 \"Data Protection\") [doc 1].\n\n**Supporting detail**\n- The same clause also requires Red Maple to process personal data only on Corvane's documented instructions [doc 1].\n- The excerpts show no amendment to this clause.\n\n**Playbook assessment**\n- The **preferred position** is 48-hour notification, so the 72-hour deadline does not meet it.\n- The **fallback position** allows 72 hours only if the supplier holds a current SOC 2 Type II report. The excerpts do not say whether Red Maple has one. Confirm this before accepting the clause. If Red Maple has no such report, ask for 48 hours.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "The first sentence answers the question directly: notification within 72 hours of becoming aware of the breach, with a citation. The playbook assessment is relevant context for a contract reviewer, but it goes beyond what was asked. The note about processing on documented instructions is padding unrelated to the timing question.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 926,
+            "output_tokens": 419,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "P2",
+          "category": "paraphrase",
+          "question": "Can we walk away from the Copperline deal without giving a reason, and how much warning do we owe?",
+          "expected": [
+            "30 days"
+          ],
+          "answer": "**Yes.** Under the Copperline MSA, Corvane can terminate for convenience, without giving a reason, on **30 days' written notice** [doc 1].\n\n**Contracts in the excerpts**\n- MSA-COPPERLINE-001, v1, Copperline Hardware Supply Inc. [doc 1][doc 2][doc 3]\n- NDA-COPPERLINE-001, v1, Copperline Hardware Supply Inc. [doc 4][doc 5]\n\n**Supporting detail**\n- **MSA-COPPERLINE-001 v1, Clause 10 (Termination):** \"Either party may terminate this Agreement for convenience on 30 days' written notice. Either party may terminate immediately if the other commits a material breach that is not cured within 30 days of written notice.\" [doc 1]\n- **NDA-COPPERLINE-001 v1, Clause 5 (Term):** The NDA \"lasts 3 years from the Effective Date.\" Confidentiality obligations survive for \"3 years after termination, and indefinitely for trade secrets\" [doc 4]. The NDA excerpts do not include a termination-for-convenience right. Even if the MSA ends, the confidentiality duties continue.\n\n**Playbook assessment (MSA \u2013 Termination)**\n- **Corvane's right meets the preferred position.** 30 days' notice is within the preferred maximum of 60 days [doc 1].\n- **The supplier's right deviates from the preferred position.** The clause is mutual, so Copperline can also walk away on 30 days' notice at any time [doc 1]. The preferred position bars supplier convenience termination during the initial term.\n- **The fallback position is not met.** It requires 90 days' notice plus transition assistance at current rates, and the excerpt contains no transition-assistance wording [doc 1].\n- **No red flags in the excerpt.** There is no notice period over 90 days, no termination fee, and no suspension right shown.\n- **Wording to change to reach the preferred position:** Replace \"Either party may terminate this Agreement for convenience on 30 days' written notice\" with wording that gives the convenience right to Customer (Corvane) only. Alternatively, add that Supplier may not terminate for convenience during the initial term.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "The opening line answers both parts directly: yes, Corvane can terminate without a reason, on 30 days' written notice. The NDA survival point is useful context. The playbook assessment and redlining suggestions go beyond what was asked, so the answer is padded.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "GENERAL",
+          "usage": {
+            "input_tokens": 731,
+            "output_tokens": 1076,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "P3",
+          "category": "paraphrase",
+          "question": "What happens to Skylark's software code if the company goes bust?",
+          "expected": [
+            "insolvency"
+          ],
+          "answer": "**If Skylark becomes insolvent, the source code of any licensed software is released from escrow.** Insolvency is one of the release events under MSA-SKYLARK-001 v1, clause 12 (Source Code Escrow) [doc 1].\n\n**How the escrow works [doc 1]:**\n- Skylark must deposit the source code with an independent escrow agent under \"the SCEA arrangement, deposit reference ESC-SKYL-3165.\"\n- Skylark must update the deposit \"within 30 days of each major release.\"\n- The release events are \"insolvency, cessation of business and failure to support the software for 60 days.\"\n\n**Version caveat:** This clause comes from v1. A v2 of MSA-SKYLARK-001 exists, but the only v2 excerpt provided is clause 10 (Termination) [doc 2]. Please confirm whether v2 changed clause 12.\n\n**Playbook assessment (MSA \u2013 Source Code Escrow):**\n- **Release triggers:** These meet the preferred position, which calls for release on insolvency or 60 days without support. The clause also adds cessation of business [doc 1]. The release triggers are not limited to insolvency, so the \"insolvency only\" red flag does not apply.\n- **Verification:** The clause does not mention annual verification of deposits [doc 1]. The playbook prefers annual verification and treats \"no verification rights\" as a red flag. Unless verification rights appear elsewhere in the MSA, the clause should add wording such as \"Customer may have each deposit verified by the escrow agent at least annually.\"",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "The answer opens by directly addressing the question: on insolvency the source code is released from escrow. It then adds relevant supporting detail on how the escrow works, plus a useful caveat that the clause comes from v1 of the agreement. The playbook assessment of verification rights and red flags goes beyond what was asked, which is mild padding.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 1006,
+            "output_tokens": 775,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "P4",
+          "category": "paraphrase",
+          "question": "How long do we have to settle Lumen Grove's bills?",
+          "expected": [
+            "60 days"
+          ],
+          "answer": "I can't answer that from the contracts in the library. No clause I retrieved covers this question.",
+          "correct": false,
+          "faithfulness": null,
+          "relevancy": 2,
+          "relevancy_reason": "The answer gives no payment period. It only says the retrieved contracts don't cover the question. That is a relevant, honest non-answer, but the question itself goes unanswered and there is no partial information or suggested next step.",
+          "refused": true,
+          "revised": false,
+          "cites_relevant": false,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 990,
+            "output_tokens": 713,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "P5",
+          "category": "paraphrase",
+          "question": "Who owns the work Ironbridge builds for us?",
+          "expected": [
+            "full payment"
+          ],
+          "answer": "**Corvane owns the deliverables Ironbridge creates specifically for it, but only once it has paid in full.** Ironbridge keeps its pre-existing materials and licenses them to Corvane.\n\n**Supporting detail**\n\n- **Governing clause:** MSA-IRONBRIDGE-001 v1, clause 6 (Intellectual Property) says \"Customer owns all deliverables created specifically for Customer upon full payment\" [doc 1].\n- **Ironbridge's pre-existing materials:** Ironbridge \"keeps its pre-existing materials and grants Customer a perpetual, royalty-free licence to use them as part of the deliverables\" [doc 1].\n- **Applies to the ERP work:** SOW-IRONBRIDGE-001 v1 covers an ERP integration [doc 3]. Under clause 9, that SOW \"is governed by the Master Services Agreement MSA-IRONBRIDGE-001,\" and the MSA prevails if the two conflict [doc 4]. The SOW excerpts provided contain no separate IP clause.\n- **When ownership passes:** Ownership depends on full payment [doc 1]. The SOW sets a fixed fee of \"USD 260,000,\" and the last \"30 percent\" is invoiced \"at final acceptance\" [doc 5]. Title to the ERP deliverables therefore should not pass until that final payment is made.\n- **Amendments:** None appear in the excerpts provided.\n\n**Playbook assessment:** This matches the preferred MSA Intellectual Property position: Corvane owns bespoke deliverables on payment, and the supplier licenses background IP perpetually and royalty-free. No red flag applies, because the supplier does not own the deliverables and the licence does not end with the agreement.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 5,
+          "relevancy_reason": "The answer opens with a direct statement of ownership: Corvane owns the bespoke deliverables on full payment, and Ironbridge keeps its pre-existing IP under a licence. The supporting points cover the governing clause, how it applies to the SOW, payment timing and amendments, all of which bear on the ownership question. The playbook assessment goes slightly beyond what was asked, but it is brief and still relevant.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 1036,
+            "output_tokens": 863,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "P6",
+          "category": "paraphrase",
+          "question": "How many days off per year does the employee in EMP-009 get?",
+          "expected": [
+            "25 days"
+          ],
+          "answer": "The employee under **EMP-009** gets **25 days of paid annual leave** per year (EMP-009 v1, clause 3 Benefits) [doc 2].\n\nUnder the same clause, the employee may also join the Company's health, retirement and paid-leave plans under the terms of those plans [doc 2]. The excerpts don't mention public holidays or other kinds of leave.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 5,
+          "relevancy_reason": "Gives the number of days off (25 days of paid annual leave) directly, with a citation. It also briefly notes that public holidays and other leave aren't covered, which is relevant to 'days off'. The line about health and retirement plans is slight padding, but it is minimal.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "EMPLOYMENT",
+          "usage": {
+            "input_tokens": 805,
+            "output_tokens": 227,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "C1",
+          "category": "comparison",
+          "question": "Compare the indemnity caps of the Redmaple and Lumen Grove MSAs.",
+          "expected": [
+            "USD 500,000",
+            "USD 1,000,000"
+          ],
+          "answer": "# Indemnity Caps: Red Maple vs. Lumen Grove\n\nThe Lumen Grove cap is twice the Red Maple cap: USD 1,000,000 versus USD 500,000. Both leave infringement claims uncapped [doc 1][doc 2].\n\n| Party / Contract | Indemnity cap | Uncapped carve-outs | Playbook assessment |\n|---|---|---|---|\n| Red Maple Facilities Corp. \u2013 MSA-REDMAPLE-001 v1, clause 8 | \"USD 500,000\" [doc 1] | \"claims of infringement, which are uncapped\" [doc 1] | Below the preferred floor of USD 1,000,000 [doc 1]. The fallback applies only to low-risk services under USD 100,000 per year, and the annual fees are not in the excerpts. |\n| Lumen Grove Marketing Co. \u2013 MSA-LUMEN-001 v1, clause 8 | \"USD 1,000,000\" [doc 2] | \"claims of infringement, which are uncapped\" [doc 2] | Meets the preferred USD 1,000,000 floor [doc 2]. Full compliance depends on 2x annual fees not exceeding USD 1,000,000, and the annual fees are not in the excerpts. |\n\n**Key difference:** Red Maple's cap of USD 500,000 is half of Lumen Grove's USD 1,000,000 [doc 1][doc 2]. That puts Red Maple below the playbook's preferred floor unless the fallback condition is met.\n\nBoth clauses cover the same claims (the supplier's negligence, wilful misconduct and IP infringement) and both keep infringement uncapped [doc 1][doc 2]. This matches the playbook's preferred position on those points.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 5,
+          "relevancy_reason": "Directly compares the two caps (USD 500,000 vs USD 1,000,000), notes the shared uncapped infringement carve-out, and lays out the differences clearly. The playbook assessment is extra context but relevant to the comparison. The redacted heading placeholder is a minor flaw that does not affect how well the answer addresses the question.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 1695,
+            "output_tokens": 816,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "C2",
+          "category": "comparison",
+          "question": "Compare the data breach notification deadlines of Northwind and Tidewater.",
+          "expected": [
+            "24 hours",
+            "24 hours"
+          ],
+          "answer": "Both suppliers must notify Corvane of a personal data breach **within 24 hours**. The only difference is when the clock starts.\n\n| Party | Contract / clause | Breach notification deadline | Clock starts |\n|---|---|---|---|\n| Northwind Analytics Ltd. | MSA-NORTHWIND-001 v1, clause 11 (Data Protection) [doc 1] | \"within 24 hours\" [doc 1] | \"of becoming aware of it\" [doc 1] |\n| Tidewater Data Systems Ltd. | MSA-TIDEWATER-001 v2, clause 11 (Data Protection) [doc 2] | \"within 24 hours\" [doc 2] | Not stated; no trigger is specified [doc 2] |\n\n**Key difference:** Northwind's 24 hours run from when it becomes aware of the breach [doc 1]. Tidewater's clause gives no trigger, so it is unclear when the 24 hours begin [doc 2]. The Tidewater excerpt is v2, and no earlier version of clause 11 was provided, so I can't tell whether an amendment changed it [doc 2].\n\n**Playbook assessment:**\n- **Matches preferred:** Both deadlines are shorter than the preferred 48 hours, and both suppliers must process personal data only on Customer's documented instructions [doc 1][doc 2].\n- **Not covered:** Neither excerpt addresses sub-processor listing and approval, offshore transfers or audit rights, so these can't be assessed from the excerpts provided.",
+          "correct": true,
+          "faithfulness": 1.0,
+          "relevancy": 4,
+          "relevancy_reason": "Compares the two deadlines directly, both 24 hours, and points out the difference in when the clock starts. The playbook assessment goes beyond the question: the sub-processor, offshore-transfer, audit-rights and documented-instructions points are padding.",
+          "refused": false,
+          "revised": false,
+          "cites_relevant": true,
+          "skill": "MSA",
+          "usage": {
+            "input_tokens": 1393,
+            "output_tokens": 710,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 1
+          }
+        },
+        {
+          "id": "C3",
+          "category": "comparison",
+          "question": "Which NDA lasts longer, Skylark's or Copperline's?",
+          "expected": [
+            "3 years",
+            "3 years"
+          ],
+          "answer": "# Skylark vs Copperline NDA duration\n\n**Neither NDA lasts longer.** Both run for 3 years from the Effective Date, and both have the same confidentiality survival period. Because Copperline's NDA started later, its term ends later in calendar terms.\n\n| NDA | Term | Effective Date | Confidentiality survival | Return or destroy |\n|---|---|---|---|---|\n| Skylark (NDA-SKYLARK-001 v1) | \"3 years from the Effective Date\" (clause 5 Term) [doc 1] | 2024-07-11 (Preamble) [doc 7] | \"3 years after termination, and indefinitely for trade secrets\" (clause 5) [doc 1] | \"within 15 days\" on request, with written confirmation (clause 6) [doc 5] |\n| Copperline (NDA-COPPERLINE-001 v1) | \"3 years from the Effective Date\" (clause 5 Term) [doc 2] | 2024-08-10 (Preamble) [doc 8] | \"3 years after termination, and indefinitely for trade secrets\" (clause 5) [doc 2] | \"within 15 days\" on request, with written confirmation (clause 6) [doc 6] |\n\n**Key difference:** The term and survival wording is identical in both NDAs [doc 1][doc 2]. The Effective Dates differ: 2024-07-11 for Skylark and 2024-08-10 for Copperline [doc 7][doc 8].\n\n**Playbook assessment:**\n- **Confidentiality survival:** Both NDAs meet the preferred position of at least 3 years, with indefinite protection for trade secrets [doc 1][doc 2].\n- **Return or destroy:** Both NDAs include this obligation [doc 5][doc 6], so the playbook red flag for a missing obligation does not apply.\n- **Not covered by the excerpts:** I could not check the standard exclusions or the governing law, because the excerpts do not include those clauses.",
+          "correct": true,
+          "faithfulness": 0.9,
+          "relevancy": 4,
+          "relevancy_reason": "It answers the question head-on: neither lasts longer, since both run 3 years with the same survival period, and Copperline ends later in calendar terms. The table backs this up. The playbook assessment, the return-or-destroy rows and the note on unchecked clauses go beyond what was asked.",
+          "refused": false,
+          "revised": true,
+          "cites_relevant": true,
+          "skill": "NDA",
+          "usage": {
+            "input_tokens": 3562,
+            "output_tokens": 1955,
+            "cache_read_input_tokens": 10510,
+            "cache_creation_input_tokens": 0,
+            "calls": 2
+          }
+        }
+      ]
+    },
+    "skills": {
+      "per_skill": {
+        "MSA": {
+          "n": 22,
+          "skill": 3.909090909090909,
+          "generic": 3.727272727272727,
+          "gain": 0.1818181818181821
+        },
+        "NDA": {
+          "n": 3,
+          "skill": 3.6666666666666665,
+          "generic": 4.0,
+          "gain": -0.3333333333333335
+        },
+        "EMPLOYMENT": {
+          "n": 4,
+          "skill": 5.0,
+          "generic": 4.0,
+          "gain": 1.0
+        }
+      },
+      "questions": [
+        {
+          "id": "L1",
+          "skill": "MSA",
+          "question": "What is the indemnity cap in the Skylark MSA?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states the USD 2,000,000 cap and cites the contract and clause (MSA-SKYLARK-001 v1, clause 8), and the uncapped-infringement carve-out and annual-fees caveat are useful, but the full playbook assessment and clause breakdown pad well beyond a concise answer.",
+          "skill_answer": "**The indemnity cap is USD 2,000,000. Claims of infringement are carved out and uncapped** (MSA-SKYLARK-001 v1, clause 8 \"Indemnification\") [doc 1].\n\n**Clause terms**\n- **Scope:** The supplier, Skylark Cloud Services Inc., \"shall defend and indemnify Customer against third-party claims arising from Supplier's negligence, wilful misconduct or infringement of intellectual property rights\" [doc 1].\n- **Cap:** \"Supplier's total indemnity obligation is capped at USD 2,000,000, except for claims of infringement, which are uncapped\" [doc 1].\n- **Amendments:** The excerpts show no amendment to this clause.\n\n**Playbook assessment (MSA \u2013 Indemnification)**\n- **Scope and IP treatment match the preferred position.** The clause covers negligence, wilful misconduct and IP infringement, and infringement is uncapped. No red flag appears: the cap does not include IP infringement, and there is no mutual indemnity.\n- **The cap may not fully meet the preferred position.** The preferred position requires a cap of at least USD 1,000,000 or 2x annual fees, whichever is higher. USD 2,000,000 clears the USD 1,000,000 floor. However, the excerpts don't state Skylark's annual fees. The clause fully matches the preferred position only if annual fees are USD 1,000,000 or less. If fees are higher, the cap would need to rise to 2x annual fees.",
+          "generic_score": 3,
+          "generic_reason": "The answer correctly states the USD 2,000,000 cap and cites MSA-SKYLARK-001 v1, Clause 8, but it is padded with an inventory of irrelevant contracts, scope quotes and a lengthy playbook analysis where only a short risk note (IP uncapped; cap may fall below 2x fees) was warranted."
+        },
+        {
+          "id": "L2",
+          "skill": "MSA",
+          "question": "What is the limitation of liability in the Redmaple MSA?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states the 3x cap and cites the contract and clause (MSA-REDMAPLE-001 v1, clause 9), but the lengthy playbook assessment goes well beyond a short risk note, so it is not concise.",
+          "skill_answer": "**Answer:** Each party's total liability is capped at **3 times the Fees paid in the 12 months before the claim**. Indemnity obligations and breaches of confidentiality are excluded from the cap (MSA-REDMAPLE-001 v1, clause 9) [doc 1].\n\n**Detail**\n- **Vendor:** Red Maple Facilities Corp. [doc 1]\n- **Cap:** \"3 times the Fees paid in the 12 months before the claim\" [doc 1]\n- **Uncapped carve-outs:** \"indemnity obligations and breaches of confidentiality\" [doc 1]\n- **Exclusions:** \"Neither party is liable for indirect or consequential losses.\" [doc 1]\n- **Amendments:** none appear in the excerpts.\n\n**Playbook assessment (MSA \u2013 Limitation of Liability)**\n- **Position:** The clause does not match the preferred position.\n  - The playbook prefers 2x fees in the prior 12 months, with carve-outs for indemnity, confidentiality and data protection breaches.\n  - This clause uses 3x, which is higher than the preferred cap. Because the cap is mutual, it also raises Corvane's own exposure.\n  - It has no carve-out for data protection breaches.\n- **Red flags:**\n  - The cap is measured on 12-month Fees, not a single SOW, so that red flag does not apply.\n  - The clause does not say whether lost data counts as an \"indirect or consequential\" loss. Clarify this, because excluding lost data as consequential loss is a playbook red flag.\n- **Wording to change:**\n  - Change \"3 times\" to \"2 times\".\n  - Add \"breaches of data protection obligations\" to the opening exception.\n- **Escalation:** Escalate to the General Counsel if the lost-data point resolves as a red flag. The playbook requires this for MSA liability red flags.",
+          "generic_score": 3,
+          "generic_reason": "The answer correctly states the 3x cap and cites MSA-REDMAPLE-001 Clause 9, but it is padded: it lists the other MSAs, repeats the cap three times (summary, verbatim quote, key terms) and adds a long playbook assessment where only a short risk note was warranted."
+        },
+        {
+          "id": "L3",
+          "skill": "MSA",
+          "question": "How many days' notice is needed to terminate the Lumen Grove MSA for convenience?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states 60 days and cites MSA-LUMEN-001 v1 clause 10, but it is padded with breach and SOW terms and a full playbook assessment that the question did not ask for, beyond a short risk note.",
+          "skill_answer": "**60 days' written notice.** Under MSA-LUMEN-001 v1, clause 10, either party may terminate the Agreement for convenience on \"60 days' written notice\" [doc 1].\n\n**Termination terms:**\n- **For convenience:** Either party may terminate on 60 days' written notice (MSA-LUMEN-001 v1, clause 10) [doc 1].\n- **For breach:** Either party may terminate immediately if the other commits a material breach that is \"not cured within 30 days of written notice\" (MSA-LUMEN-001 v1, clause 10) [doc 1].\n- **SOW:** SOW-LUMEN-001 v1, clause 8, lets the Customer terminate the Statement of Work on \"15 days' written notice,\" paying for work performed up to the termination date [doc 2]. This applies to the SOW only. It does not change the MSA's 60-day convenience notice, and the SOW does not override its MSA.\n\n**Playbook assessment:**\n- **Preferred position: not met.** The 60-day notice fits the playbook's limit of no more than 60 days. However, the right is mutual, so the supplier can also terminate for convenience. The preferred position bars that during the initial term.\n- **Fallback position: not confirmed.** The fallback allows mutual convenience termination only if the supplier gives transition assistance at current rates. The excerpt does not mention transition assistance.\n- **Red flags: none seen.** The notice period is not over 90 days, and the clause has no termination fees or suspension rights.",
+          "generic_score": 3,
+          "generic_reason": "The answer correctly states 60 days' written notice and cites MSA-LUMEN-001 v1 clause 10, but it is padded with an irrelevant list of other counterparties' contracts and an extended playbook assessment that goes beyond a short risk note; the SOW distinction is the only useful addition."
+        },
+        {
+          "id": "L4",
+          "skill": "MSA",
+          "question": "What is the governing law of the Copperline MSA?",
+          "skill_score": 5,
+          "skill_reason": "The answer correctly states New York and cites the contract and clause (MSA-COPPERLINE-001 v1, clause 12), and its added notes on the venue gap and the California-governed NDA are useful and brief, though slightly more than the question needed.",
+          "skill_answer": "**The Copperline MSA is governed by the laws of the State of New York, and New York courts have exclusive jurisdiction** (MSA-COPPERLINE-001 v1, clause 12) [doc 1].\n\n- **Clause text:** \"This Agreement is governed by the laws of the State of New York, and the courts of that jurisdiction have exclusive jurisdiction over any dispute.\" [doc 1]\n- **Playbook assessment:** New York law matches the preferred position. The clause names \"the courts of that jurisdiction\" but not specifically New York County. To fully match the preferred position, replace \"the courts of that jurisdiction\" with \"the courts of New York County.\" No red flags apply.\n- **Related documents:**\n  - SOW-COPPERLINE-001 v1, clause 9 states that the MSA governs the SOW and prevails in any conflict [doc 3].\n  - NDA-COPPERLINE-001 v1, clause 8 is instead governed by the laws of the State of California [doc 2].",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states New York law and cites MSA-COPPERLINE-001 Clause 12 with a useful venue risk note, but it is padded with an excerpt inventory, the SOW point and the NDA analysis that the question did not ask for."
+        },
+        {
+          "id": "L5",
+          "skill": "MSA",
+          "question": "Within how many hours must Northwind notify us of a personal data breach?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states 24 hours and cites MSA-NORTHWIND-001 v1, clause 11 with a direct quote, but it is padded with playbook assessment, processing-instruction and sub-processor commentary that goes beyond a short, useful risk note.",
+          "skill_answer": "**Within 24 hours of becoming aware of the breach.**\n\n- **Term:** Under MSA-NORTHWIND-001 v1, clause 11 (Data Protection), Northwind Analytics Ltd. \"shall notify Customer of any personal data breach within 24 hours of becoming aware of it\" [doc 1]. The clause also limits processing to \"Customer's documented instructions\" [doc 1].\n- **Playbook assessment:** The preferred position is notice within 48 hours and processing only on instructions. A 24-hour deadline is stricter than 48 hours, so this **meets the preferred position** on both points.\n- **Gaps:** The excerpt does not mention sub-processors or audit rights, so I can't confirm the rest of the preferred position from this text.",
+          "generic_score": 4,
+          "generic_reason": "The answer states the correct 24-hour deadline and cites MSA-NORTHWIND-001 Clause 11 with a useful playbook note, but it is padded with irrelevant material (the list of other MSAs, the processing-instructions point, the sub-processor aside)."
+        },
+        {
+          "id": "L6",
+          "skill": "MSA",
+          "question": "What are the payment terms in the Orchard Lane MSA?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states the 60-day payment period and cites the contract and clause (MSA-ORCHARD-001 v1, clause 4), but it is padded with a definition and an extended playbook assessment that go beyond a short risk note.",
+          "skill_answer": "**Corvane must pay undisputed invoices within 60 days of receipt. Late amounts accrue interest at 1 percent per month, and Corvane may withhold disputed amounts in good faith while the dispute is resolved** (MSA-ORCHARD-001 v1, clause 4 \"Fees and Payment\") [doc 1].\n\n**Terms**\n- **Payment period:** \"within 60 days of receipt\" for undisputed invoices [doc 1].\n- **Late interest:** \"1 percent per month\" [doc 1].\n- **Disputed amounts:** Corvane \"may withhold disputed amounts in good faith while the parties resolve the dispute\" [doc 1].\n- **Definition:** \"Fees\" means the amounts payable under Clause 4 [doc 3].\n\n**Playbook assessment (MSA \u2013 Payment Terms)**\n- **Payment period:** The playbook prefers Net 45 from receipt of a correct invoice. At 60 days, this clause matches neither the preferred nor the fallback position. However, the longer period favours Corvane as payer, so it is not a concern.\n- **Withholding disputed amounts:** This matches the preferred position.\n- **Interest:** The red flag is interest *above* 1 percent per month. At exactly 1 percent per month, this clause is at the limit but not a red flag.\n- **Price escalators:** The excerpt contains no automatic price escalator.\n\nNo escalation is needed for this clause.",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states the 60-day payment term and cites MSA-ORCHARD-001 Clause 4, but it is padded with definitions, source listings and a lengthy playbook assessment well beyond a short risk note."
+        },
+        {
+          "id": "L7",
+          "skill": "NDA",
+          "question": "How long do confidentiality obligations survive in the Lumen Grove NDA?",
+          "skill_score": 4,
+          "skill_reason": "The answer states the expected 2-year survival period correctly and cites NDA-LUMEN-001 clause 5, with a useful playbook risk note, but it is padded with extra detail on the agreement term and the return-of-materials clause that the question did not ask for.",
+          "skill_answer": "**Confidentiality obligations survive for 2 years after termination, and indefinitely for trade secrets** (NDA-LUMEN-001 v1, clause 5 Term) [doc 1].\n\n- **Agreement term:** The agreement \"lasts 2 years from the Effective Date\" [doc 1].\n- **Return or destroy:** On request, the receiving party must \"return or destroy all Confidential Information within 15 days and confirm this in writing\" (NDA-LUMEN-001 v1, clause 6 Return of Materials) [doc 2].\n\n**Playbook assessment:** The 2-year survival period is below the preferred minimum of 3 years. It meets the fallback only if this is a low-sensitivity evaluation. Indefinite protection for trade secrets matches the preferred position. If the fallback condition is not met, change \"survive for 2 years after termination\" to \"survive for 3 years after termination\" to reach the preferred position.",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states the 2-year survival period and cites NDA-LUMEN-001 Clause 5, and the playbook risk note is useful, but the source inventory and the Clause 6 return-of-materials detail are padding that a concise answer would omit."
+        },
+        {
+          "id": "L8",
+          "skill": "MSA",
+          "question": "What is the fixed fee in the Tidewater statement of work?",
+          "skill_score": 5,
+          "skill_reason": "States the exact fee of USD 140,000 and cites SOW-TIDEWATER-001 v1, clause 4, and its extra notes (invoicing schedule, missing MSA reference, playbook check) are brief and useful risk notes rather than padding.",
+          "skill_answer": "**The fixed fee is USD 140,000** (SOW-TIDEWATER-001 v1, clause 4 \"Fees\") [doc 1].\n\n- **Invoicing schedule:** 30 percent at kickoff, 40 percent at design approval and 30 percent at final acceptance [doc 1].\n- **Governing MSA:** This excerpt doesn't name the MSA the SOW falls under. The playbook requires a SOW to name its MSA, so check that before signature.\n- **Playbook:** The SOW section says to check Fees but sets no preferred or fallback position on fee amount or invoicing milestones, so there is no deviation to report.",
+          "generic_score": 4,
+          "generic_reason": "The answer states the expected fact exactly (USD 140,000) and names the contract (SOW-TIDEWATER-001) and clause (4. Fees), but it adds padding: the note about other vendors' SOWs and an invoicing schedule the question did not ask for, with no risk note."
+        },
+        {
+          "id": "L9",
+          "skill": "MSA",
+          "question": "How many business days does Corvane have to accept deliverables under the Blue Harbor SOW?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states 20 business days and cites SOW-BLUEHARBOR-001 v1, clause 5, but the MSA caveat, the full playbook assessment and the suggested redline go well beyond the short risk note the question called for.",
+          "skill_answer": "**Corvane has 20 business days from delivery to accept or reject each deliverable** under SOW-BLUEHARBOR-001 v1, clause 5 (Acceptance) [doc 1].\n\n- **Deemed acceptance:** A deliverable not rejected in writing within that period \"is deemed accepted\" [doc 1].\n- **Governing MSA:** The excerpt does not name the MSA this SOW falls under, so I can't confirm it. The playbook requires each SOW to name its MSA, so this should be checked in the full SOW.\n\n**Playbook assessment (SOW \u2013 Acceptance):**\n- The 20-business-day period meets the preferred minimum of at least 15 business days.\n- The deemed-acceptance mechanism does not match the preferred position, which allows deemed acceptance only after a written reminder. Clause 5 deems acceptance automatically when the period expires [doc 1]. This is not the \"deemed acceptance on delivery\" red flag, but it falls short of the preferred position.\n- **Suggested change:** Replace \"A deliverable not rejected in writing within that period is deemed accepted\" with wording that deems acceptance only after the supplier sends Corvane a written reminder and Corvane still does not respond.",
+          "generic_score": 3,
+          "generic_reason": "The answer correctly states 20 business days and cites Clause 5 (Acceptance) of SOW-BLUEHARBOR-001, but it is padded with an irrelevant list of the other SOWs and a full playbook assessment and redline that go well beyond a short risk note."
+        },
+        {
+          "id": "L10",
+          "skill": "EMPLOYMENT",
+          "question": "What is the base salary in employment agreement EMP-004?",
+          "skill_score": 5,
+          "skill_reason": "The answer states the exact expected figure of USD 135,000 and cites the contract and clause (EMP-004 v1, clause 2 Compensation), and its payroll and review details are brief, relevant context rather than padding.",
+          "skill_answer": "The base salary is USD 135,000 per year, paid in equal instalments on the regular payroll schedule and reviewed annually (EMP-004 v1, clause 2 Compensation) [doc 1].",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states USD 135,000 and cites EMP-004 Clause 2, but it adds padding (the source list, the irrelevant EMP-009 comparison, and the playbook remark) that undercuts concision."
+        },
+        {
+          "id": "L11",
+          "skill": "EMPLOYMENT",
+          "question": "How long is the non-solicitation period in EMP-007?",
+          "skill_score": 5,
+          "skill_reason": "The answer states the expected 6 months exactly and cites EMP-007 v1, clause 6, and its playbook risk note is useful, though the scope and non-compete bullets add slight padding.",
+          "skill_answer": "**6 months** after employment ends (EMP-007 v1, clause 6 Non-Solicitation) [doc 5].\n\n- **Scope:** The Employee shall not solicit Company employees or customers \"with whom the Employee dealt\" [doc 5].\n- **Playbook assessment:** This does not meet the preferred position of 12 months. It matches the fallback position only if the employee holds a junior role. The excerpt doesn't state the role, so confirm it before accepting.\n- **Non-compete:** The excerpt contains no non-compete language, so there is nothing to flag on that point.",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states the 6-month period and cites EMP-007 v1 clause 6 with a quote, and the junior-role risk note is useful, but the list of reviewed excerpts and the scope assessment are padding that keep it from being concise."
+        },
+        {
+          "id": "L12",
+          "skill": "EMPLOYMENT",
+          "question": "How much notice must either party give to end employment under EMP-002?",
+          "skill_score": 5,
+          "skill_reason": "The answer states the expected 2-week notice period exactly, cites EMP-002 clause 7, and concisely adds the relevant pay-in-lieu point without padding.",
+          "skill_answer": "2 weeks' written notice by either party. The Company may pay salary in lieu of notice (EMP-002 v1, clause 7 Termination) [doc 5].",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states 2 weeks' written notice and cites EMP-002 Clause 7, but it is padded with a listing of the other agreements' notice periods and source provenance, and the useful pay-in-lieu and check-the-contract-ID notes do not justify that much extra material."
+        },
+        {
+          "id": "A1",
+          "skill": "MSA",
+          "question": "What is the current indemnity cap in the Northwind MSA?",
+          "skill_score": 3,
+          "skill_reason": "The answer states the expected fact (USD 3,500,000) correctly and cites MSA-NORTHWIND-001 v2, clause 8, but pads a simple cap question with extended playbook analysis, version speculation, the clause 9 cross-reference and redline wording, well beyond a short risk note.",
+          "skill_answer": "**The current indemnity cap is USD 3,500,000, and infringement claims are now subject to that same cap. No claims are carved out (uncapped)** (MSA-NORTHWIND-001 v2, clause 8) [doc 1].\n\n**Supporting detail**\n- **Scope:** The supplier must defend and indemnify Customer against third-party claims arising from \"Supplier's negligence, wilful misconduct or infringement\" [doc 1].\n- **Cap:** \"Supplier's total indemnity obligation is capped at USD 3,500,000, and claims of infringement are now subject to the same cap\" [doc 1].\n- **Version:** The word \"now\" suggests v2 changed how infringement is treated. The excerpts do not include the v1 indemnification clause, so I cannot confirm what it said before.\n- **Related term:** Indemnity obligations are excluded from the liability cap in clause 9 (MSA-NORTHWIND-001 v1) [doc 2]. That excerpt is v1, so check whether v2 amended clause 9.\n\n**Playbook assessment (MSA \u2013 Indemnification)**\n- **Red flag:** The playbook prefers IP infringement to be uncapped, and it lists \"caps that include IP infringement\" as a red flag. Clause 8 does exactly that [doc 1]. For MSAs, indemnification red flags go to the General Counsel before signature.\n- **Cap amount:** USD 3,500,000 exceeds the USD 1,000,000 floor [doc 1]. The playbook floor is the higher of USD 1,000,000 or 2x annual fees. The excerpts do not show the annual fees, so I cannot confirm the 2x test.\n- **Wording change for the preferred position:** Replace \"and claims of infringement are now subject to the same cap\" with \"except for claims of infringement, which are uncapped.\"",
+          "generic_score": 4,
+          "generic_reason": "The answer states the expected USD 3,500,000 cap exactly and cites MSA-NORTHWIND-001 v2 Clause 8, but it is padded with unnecessary source listings, v1 detail and an extended playbook analysis that go well beyond a short risk note."
+        },
+        {
+          "id": "A2",
+          "skill": "MSA",
+          "question": "What notice period applies to terminating the Skylark MSA for convenience?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states 120 days and names MSA-SKYLARK-001 v2 clause 10, but it is padded with a breach-termination detail that was not asked and an extended playbook analysis well beyond a short risk note.",
+          "skill_answer": "**120 days' written notice**, and either party may use it (MSA-SKYLARK-001 v2, clause 10. Termination) [doc 1].\n\n- **For convenience:** \"Either party may terminate this Agreement for convenience on 120 days' written notice.\" [doc 1]\n- **For breach:** Either party may terminate immediately if the other commits a material breach that is not cured within 30 days of written notice. [doc 1]\n\n**Playbook assessment:** This is a **red flag** and should be escalated.\n\n- The preferred position is that Corvane may terminate for convenience on no more than 60 days' notice, and the supplier may not terminate for convenience during the initial term.\n- The fallback is mutual termination for convenience on 90 days' notice, provided the supplier gives transition assistance at current rates.\n- The clause meets neither position. The 120-day period exceeds the 90-day red-flag threshold, and the clause gives Skylark a right to terminate for convenience.\n\nTo reach the preferred position, \"Either party may terminate this Agreement for convenience on 120 days' written notice\" would need to change to give Corvane alone a convenience right on no more than 60 days' notice.",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states 120 days and cites the Skylark MSA clause 10 with its text, but it is padded with an extensive playbook analysis and redrafting advice that go well beyond a short risk note."
+        },
+        {
+          "id": "A3",
+          "skill": "MSA",
+          "question": "Which law governs the Quillstone MSA?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states England and Wales and cites the contract and clause 13, and the playbook risk note is useful, but the NDA, SOW and version-history points pad an answer that should be concise.",
+          "skill_answer": "**The laws of England and Wales govern the Quillstone MSA, and the courts of London have exclusive jurisdiction** (MSA-QUILLSTONE-001 v2, clause 13) [doc 1].\n\n- **Playbook assessment:** This is not the preferred position, which is New York law and New York County courts. It falls under the fallback position, which allows England and Wales \"only with General Counsel approval.\" General Counsel approval is needed before signature.\n- **Related contracts:**\n  - The Quillstone NDA is governed by \"the laws of the State of Delaware\" (NDA-QUILLSTONE-001 v1, clause 8) [doc 2]. That is a separate agreement and does not change the MSA's governing law.\n  - SOW-QUILLSTONE-001 v1 is governed by MSA-QUILLSTONE-001, and the MSA prevails if they conflict (clause 9) [doc 3]. England and Wales law therefore also applies to work under that SOW.\n- The excerpts include only the v2 version of clause 13, so I cannot tell whether an amendment changed it from v1.",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states England and Wales and cites MSA-QUILLSTONE-001 v2 Clause 13, but it is padded with the NDA, SOW and a lengthy playbook section beyond a short risk note, though the v1 gap and the GC-approval flag are useful."
+        },
+        {
+          "id": "A4",
+          "skill": "MSA",
+          "question": "How quickly must Tidewater report a personal data breach?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states 24 hours and cites MSA-TIDEWATER-001 v2 clause 11, but it is padded with supporting detail and playbook notes beyond what the question asked, which keeps it from being concise.",
+          "skill_answer": "**Within 24 hours.** Tidewater must notify Corvane of any personal data breach within 24 hours (MSA-TIDEWATER-001 v2, clause 11 \"Data Protection\") [doc 1].\n\n**Supporting detail**\n- The clause also requires Tidewater to process personal data \"only on Customer's documented instructions\" [doc 1].\n- This is version v2 of the MSA. The excerpts don't include the v1 wording of clause 11, so I can't confirm whether or how an amendment changed the notification period [doc 1].\n- The 48-hour period in [doc 5] belongs to Blue Harbor Logistics LLC (MSA-BLUEHARBOR-001 v1), not Tidewater.\n\n**Playbook assessment (MSA \u2013 Data Protection)**\n- **Breach notification:** The playbook prefers notification within 48 hours. At 24 hours, Tidewater's term is stricter than the preferred position, so it meets that requirement.\n- **Processing on instructions:** This also matches the preferred position.\n- **Not shown in the excerpt:** Sub-processor listing and approval, and audit rights. Confirm both in the full clause before you sign off. A missing audit right is a red flag that must be escalated to the General Counsel.",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states the 24-hour deadline and cites MSA-TIDEWATER-001 v2, Clause 11, with useful notes on version uncertainty and the Blue Harbor distinction, but the excerpt list and the playbook commentary on unrelated points pad it beyond a concise answer."
+        },
+        {
+          "id": "A5",
+          "skill": "NDA",
+          "question": "How many years does the Blue Harbor NDA last?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states 7 years and names the contract (NDA-BLUEHARBOR-001 v2) and clause (5 Term), but it is padded with extra notes on versions and the MSA that go beyond a short, useful risk note.",
+          "skill_answer": "**7 years** from the Effective Date (NDA-BLUEHARBOR-001 v2, clause 5 Term) [doc 1].\n\n- **Confidentiality after termination:** Obligations survive \"for 7 years after termination, and indefinitely for trade secrets\" [doc 1]. This exceeds the playbook's preferred minimum of 3 years' survival and includes indefinite trade-secret protection.\n- **Version note:** The term comes from v2 [doc 1]. The only v1 excerpt provided is clause 6 Return of Materials [doc 3], so the v1 term cannot be compared.\n- **Don't confuse with the MSA:** The Blue Harbor MSA (MSA-BLUEHARBOR-001 v1, clause 3 Term) is a separate contract. It runs \"for 5 years\" and then renews automatically [doc 2].",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states the 7-year term and cites NDA-BLUEHARBOR-001 v2, Clause 5, but it is padded with a sources inventory, version caveats, and a playbook assessment that go well beyond a concise answer and short risk note."
+        },
+        {
+          "id": "A6",
+          "skill": "MSA",
+          "question": "What termination for convenience notice does the Ironbridge MSA require now?",
+          "skill_score": 3,
+          "skill_reason": "The answer correctly states 45 days and cites MSA-IRONBRIDGE-001 v3 clause 10, but it is heavily padded with breach termination, SOW terms and a full playbook analysis that the question did not ask for.",
+          "skill_answer": "**45 days' written notice, for either party** (MSA-IRONBRIDGE-001 v3, clause 10) [doc 1].\n\n**Termination for convenience**\n- Either party may terminate the Agreement for convenience on \"45 days' written notice\" [doc 1].\n- The excerpt is version v3, so this is the current version I have. The excerpts do not show the earlier versions or say which amendment, if any, changed clause 10.\n\n**Termination for breach**\n- Either party may terminate immediately for an uncured material breach after \"15 days' written notice\" [doc 1].\n\n**Related SOW**\n- SOW-IRONBRIDGE-001 v1, clause 8 lets the Customer terminate the SOW on \"15 days' written notice,\" with payment for work performed up to the termination date [doc 4].\n- The SOW covers that SOW only. MSA-IRONBRIDGE-001 governs and is not overridden.\n\n**Playbook assessment (MSA \u2013 Termination)**\n- **Corvane's right:** 45 days is within the preferred maximum of 60 days.\n- **Ironbridge's right:** The supplier can also terminate for convenience, which departs from the preferred position.\n- **Fallback:** The fallback allows mutual convenience termination only with 90 days' notice and transition assistance at current rates. Clause 10 has a shorter notice period and no transition assistance in the excerpt, so it does not meet the fallback.\n- **Red flags:** None. The notice period is not over 90 days, and no termination fee appears.\n- **Change needed for the preferred position:** Limit \"Either party may terminate this Agreement for convenience\" to Corvane, or bar Ironbridge from terminating for convenience during the initial term.",
+          "generic_score": 3,
+          "generic_reason": "The answer correctly states the 45-day notice and cites MSA-IRONBRIDGE-001 v3 clause 10, but it is padded with an irrelevant contract inventory, breach-cure details, SOW terms, and a lengthy playbook assessment that go well beyond a short risk note."
+        },
+        {
+          "id": "I1",
+          "skill": "MSA",
+          "question": "Which contract has escrow deposit reference 3165?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states ESC-SKYL-3165 and names the contract (MSA-SKYLARK-001, clause 12), and the verification risk note is useful, but the clause summary and release-trigger playbook commentary add padding beyond what the question asked.",
+          "skill_answer": "**MSA-SKYLARK-001 (v1), clause 12 \"Source Code Escrow\"**, with Skylark Cloud Services Inc., has deposit reference **ESC-SKYL-3165** [doc 1].\n\n**What the clause says**\n- The supplier deposits the source code of any licensed software with an independent escrow agent under the SCEA arrangement [doc 1].\n- The supplier updates the deposit \"within 30 days of each major release\" [doc 1].\n- Release events are \"insolvency, cessation of business and failure to support the software for 60 days\" [doc 1].\n\n**Playbook assessment**\n- **Release triggers:** These match the preferred position (insolvency or 60 days without support).\n- **Verification:** The excerpt does not mention annual deposit verification or verification rights. The playbook's preferred position requires annual verification, and \"no verification rights\" is a red flag. You should check the rest of the contract for a verification provision.",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly identifies MSA-SKYLARK-001 (v1) and Clause 12 with the exact reference ESC-SKYL-3165, but it is padded with an unnecessary list of contracts, deposit and release details, and comparison references."
+        },
+        {
+          "id": "I2",
+          "skill": "MSA",
+          "question": "Which contract has escrow deposit reference 3008?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states ESC-QUIL-3008 and names the contract (MSA-QUILLSTONE-001 v1) and clause 12, but it is padded with clause detail and a playbook assessment that go beyond the short risk note the question warranted.",
+          "skill_answer": "**MSA-QUILLSTONE-001 v1** with Quillstone Software GmbH, clause 12 (Source Code Escrow), has deposit reference **ESC-QUIL-3008** [doc 1].\n\nUnder that clause [doc 1]:\n- **Deposit:** The supplier must deposit the source code of any licensed software with an independent escrow agent under \"the SCEA arrangement.\"\n- **Updates:** The deposit must be updated \"within 30 days of each major release.\"\n- **Release events:** Insolvency, cessation of business, and \"failure to support the software for 60 days.\"\n\n**Playbook assessment:** The release triggers match the preferred position (insolvency or 60 days without support). The clause does not say the deposits are verified, so it falls short of the preferred \"deposits verified annually.\" Missing verification rights are a red flag, so this point should be raised.",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states ESC-QUIL-3008 and names MSA-QUILLSTONE-001 clause 12, but it is padded with an unnecessary list of unrelated contracts and extra clause details, which detracts from concision."
+        },
+        {
+          "id": "I3",
+          "skill": "MSA",
+          "question": "Which contract has escrow deposit reference 8197?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly identifies MSA-TIDEWATER-001, clause 12, and the exact reference ESC-TIDE-8197, but it is padded with clause details and other contracts' references that the question did not need.",
+          "skill_answer": "**MSA-TIDEWATER-001** (v1, vendor Tidewater Data Systems Ltd.), clause 12 \"Source Code Escrow,\" has deposit reference **ESC-TIDE-8197** [doc 1].\n\nUnder that clause, the supplier deposits the source code of any licensed software with an independent escrow agent under \"the SCEA arrangement.\" It must update the deposit \"within 30 days of each major release.\" Release events are \"insolvency, cessation of business and failure to support the software for 60 days\" [doc 1].\n\nThe other escrow references in the excerpts belong to different contracts: ESC-QUIL-3008 is MSA-QUILLSTONE-001 [doc 2], and ESC-SKYL-3165 is MSA-SKYLARK-001 [doc 3].",
+          "generic_score": 3,
+          "generic_reason": "The answer correctly states ESC-TIDE-8197 and names MSA-TIDEWATER-001 clause 12, but it is padded with an unnecessary list of unrelated contracts, extra escrow terms, and the other MSAs' references, so it is not concise."
+        },
+        {
+          "id": "P1",
+          "skill": "MSA",
+          "question": "If Redmaple loses our customers' personal information, how soon do they have to tell us?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states the 72-hour deadline and cites MSA-REDMAPLE-001 v1 clause 11, and the SOC 2 risk note is useful, but the extra points on processing instructions, sub-processors and escalation pad it beyond a concise answer.",
+          "skill_answer": "**Red Maple must notify Corvane within 72 hours of becoming aware of a personal data breach** (MSA-REDMAPLE-001 v1, clause 11 \"Data Protection\") [doc 1].\n\n**Supporting detail**\n- Clause 11 says the supplier \"shall notify Customer of any personal data breach within 72 hours of becoming aware of it\" [doc 1].\n- The same clause requires Red Maple to process personal data \"only on Customer's documented instructions\" [doc 1].\n- None of the excerpts shows an amendment to this clause.\n\n**Playbook assessment**\n- **Not the preferred position.** The playbook prefers breach notification within 48 hours.\n- **Fallback only if a condition is met.** The playbook accepts 72 hours only if the supplier holds a current SOC 2 Type II report. The excerpts don't say whether Red Maple has one, so confirm this before accepting the term.\n- **Possible escalation.** Under the playbook, red flags on Data Protection in an MSA go to the General Counsel. A 72-hour deadline is not itself a red flag, but if Red Maple has no SOC 2 Type II report, the term falls outside both the preferred and fallback positions.\n- **Not shown in the excerpts.** The playbook's preferred position also covers listed and approved sub-processors. The excerpts don't show whether clause 11 or any other clause addresses sub-processors.",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states 72 hours and cites MSA-REDMAPLE-001 Clause 11 with a quote, and its risk notes (awareness trigger, 48-hour preferred position, SOC 2 fallback) are useful, but the excerpt inventory and the sub-processor point are padding that undercut concision."
+        },
+        {
+          "id": "P3",
+          "skill": "MSA",
+          "question": "What happens to Skylark's software code if the company goes bust?",
+          "skill_score": 5,
+          "skill_reason": "The answer states the expected fact that insolvency triggers release of the escrowed source code to Corvane, cites MSA-SKYLARK-001 v1 clause 12, and adds a useful, concise risk note about missing verification rights.",
+          "skill_answer": "**If Skylark becomes insolvent, the source code it has deposited with an independent escrow agent is released to Corvane.** Insolvency is one of the listed release events (MSA-SKYLARK-001 v1, clause 12) [doc 1].\n\n**Details (MSA-SKYLARK-001 v1, clause 12)** [doc 1]:\n- **What is deposited:** The supplier must deposit \"the source code of any licensed software\" with an independent escrow agent under \"the SCEA arrangement, deposit reference ESC-SKYL-3165.\"\n- **Keeping it current:** The deposit must be updated \"within 30 days of each major release.\"\n- **Release events:** \"insolvency, cessation of business and failure to support the software for 60 days.\"\n\n**Playbook assessment:**\n- **Release triggers match the preferred position.** The playbook wants release on insolvency or 60 days without support, and the clause covers both. It also adds cessation of business, which helps Corvane.\n- **Verification is not addressed.** The excerpt requires deposit updates but says nothing about verifying the deposits. The playbook prefers annual verification and treats \"no verification rights\" as a red flag. Before you sign off on this clause, check whether verification rights appear elsewhere in the MSA.",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states that insolvency triggers release of the source code from escrow and cites MSA-SKYLARK-001 v1 Clause 12, with useful notes on the version gap and missing verification rights, but it is padded with a contract inventory, extra clause detail and a playbook section beyond what was asked."
+        },
+        {
+          "id": "P4",
+          "skill": "MSA",
+          "question": "How long do we have to settle Lumen Grove's bills?",
+          "skill_score": 1,
+          "skill_reason": "The answer gives no payment term and never states the expected 60-day period, so it misses the key fact entirely.",
+          "skill_answer": "I can't answer that from the contracts in the library. No clause I retrieved covers this question.",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states 60 days and cites MSA-LUMEN-001 v1 Clause 4 with a useful note on the placeholder name, but it is padded with playbook analysis, interest and dispute details, and an NDA reference that the question did not ask for."
+        },
+        {
+          "id": "P5",
+          "skill": "MSA",
+          "question": "Who owns the work Ironbridge builds for us?",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly states that ownership passes on full payment and cites MSA-IRONBRIDGE-001 clause 6, but it is padded with unnecessary detail such as the excerpt metadata note and the playbook commentary, which keeps it from being concise.",
+          "skill_answer": "**Corvane owns the deliverables Ironbridge creates specifically for it, once Corvane has paid in full.** Ironbridge keeps its pre-existing materials but grants Corvane a perpetual, royalty-free licence to use them as part of the deliverables (MSA-IRONBRIDGE-001 v1, clause 6 \"Intellectual Property\") [doc 1].\n\n**Supporting detail:**\n- **Governing MSA:** SOW-IRONBRIDGE-001 v1 covers an ERP integration [doc 3]. Clause 9 of that SOW says it is governed by MSA-IRONBRIDGE-001, and the MSA prevails if they conflict [doc 4]. The ownership terms therefore come from the MSA.\n- **When ownership passes:** Ownership transfers \"upon full payment\" [doc 1]. Under SOW-IRONBRIDGE-001 v1, clause 4, the fixed fee is \"USD 260,000,\" and the final 30 percent is invoiced \"at final acceptance\" [doc 5]. Corvane will therefore own the ERP integration deliverables only after it pays that last instalment.\n- **Excerpt note:** The clause label in the excerpt metadata is redacted (\"Intellectual Property\"), but the clause heading reads \"6. Intellectual Property\" [doc 1].\n\n**Playbook assessment:** This **matches the preferred position**. Corvane owns bespoke deliverables on payment, and the supplier licenses its background IP perpetually and royalty-free. No red flags apply: the supplier does not own the deliverables, and the licence does not end with the agreement.",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states that ownership passes on full payment and cites MSA-IRONBRIDGE-001 v1 clause 6 with a useful risk note on the narrow licence scope, but it is padded with extra sections (SOW fee breakdown, playbook assessment) beyond what a concise answer needs."
+        },
+        {
+          "id": "P6",
+          "skill": "EMPLOYMENT",
+          "question": "How many days off per year does the employee in EMP-009 get?",
+          "skill_score": 5,
+          "skill_reason": "The answer gives the exact expected figure of 25 days and cites the contract and clause (EMP-009 v1, clause 3 Benefits), and its brief caveat about unmentioned public holidays and other leave is useful and concise.",
+          "skill_answer": "The employee under **EMP-009 v1** gets **25 days of paid annual leave** per year (clause 3 Benefits) [doc 2].\n\n- The employee may also take part in the Company's health, retirement and paid-leave plans \"under their terms\" [doc 2].\n- The excerpts don't mention public holidays or other types of leave, so 25 days is the only annual figure stated.",
+          "generic_score": 4,
+          "generic_reason": "The answer gives the expected 25 days and correctly cites EMP-009 v1, Clause 3, with a useful note on public holidays, but the list of unrelated contracts (EMP-004, EMP-002, EMP-007) is padding that keeps it from being fully concise."
+        },
+        {
+          "id": "C1",
+          "skill": "MSA",
+          "question": "Compare the indemnity caps of the Redmaple and Lumen Grove MSAs.",
+          "skill_score": 4,
+          "skill_reason": "The answer states both caps correctly (USD 500,000 for Red Maple and USD 1,000,000 for Lumen Grove) and names each contract and clause 8 with useful risk notes, but the table and the playbook and redline commentary are more padded than a concise answer needs.",
+          "skill_answer": "Red Maple's indemnity cap is **USD 500,000**, half of Lumen Grove's **USD 1,000,000**. Both MSAs leave infringement claims uncapped.\n\n| MSA | Indemnity cap | Carved out (uncapped) | Playbook assessment |\n|---|---|---|---|\n| Red Maple Facilities Corp. (MSA-REDMAPLE-001 v1, clause 8) | \"capped at USD 500,000\" [doc 1] | \"claims of infringement, which are uncapped\" [doc 1] | Below the preferred floor of USD 1,000,000. The fallback only allows a cap of 1x annual fees for low-risk services under USD 100,000 per year, and the excerpts don't show annual fees. Escalate to the General Counsel as an MSA indemnification deviation. [doc 1] |\n| Lumen Grove Marketing Co. (MSA-LUMEN-001 v1, clause 8) | \"capped at USD 1,000,000\" [doc 2] | \"claims of infringement, which are uncapped\" [doc 2] | Meets the USD 1,000,000 floor. It matches the preferred position only if 2x annual fees is not higher, and the excerpts don't show annual fees. [doc 2] |\n\n**Key difference:** Both MSAs use the same indemnity wording and cover negligence, wilful misconduct and IP infringement. The only difference is the cap: USD 500,000 for Red Maple [doc 1] and USD 1,000,000 for Lumen Grove [doc 2]. To reach the preferred position, Red Maple's \"capped at USD 500,000\" should be changed to at least \"USD 1,000,000 or 2x annual fees, whichever is higher.\" The uncapped infringement carve-out already matches the playbook in both contracts.",
+          "generic_score": 4,
+          "generic_reason": "The answer states both caps correctly (USD 500,000 for Red Maple, USD 1,000,000 for Lumen Grove) and names the contracts and clause 8, but it is padded with a table, a restated difference and a playbook section, and its heading contains an unresolved redaction placeholder 'Lumen Grove' in place of Lumen Grove."
+        },
+        {
+          "id": "C2",
+          "skill": "MSA",
+          "question": "Compare the data breach notification deadlines of Northwind and Tidewater.",
+          "skill_score": 4,
+          "skill_reason": "The answer correctly gives 24 hours for both and cites each contract, version and clause 11, and the trigger-ambiguity risk note is useful, but the processing-instructions column, the version-history aside and the sub-processor playbook discussion pad it beyond a concise answer.",
+          "skill_answer": "Both contracts set a **24-hour** breach notification deadline. The difference is that Northwind's clock starts when it becomes aware of the breach, while Tidewater's clause doesn't say when the clock starts.\n\n| Party | Contract / version / clause | Breach notification deadline | Processing on instructions |\n|---|---|---|---|\n| Northwind Analytics Ltd. | MSA-NORTHWIND-001 v1, clause 11 [doc 1] | \"within 24 hours of becoming aware of it\" [doc 1] | Yes, \"only on Customer's documented instructions\" [doc 1] |\n| Tidewater Data Systems Ltd. | MSA-TIDEWATER-001 v2, clause 11 [doc 2] | \"within 24 hours\" [doc 2] | Yes, \"only on Customer's documented instructions\" [doc 2] |\n\n**Key difference:** The deadlines are the same length, but only Northwind's says when it starts (\"of becoming aware of it\") [doc 1]. Tidewater's has no starting point, so it is ambiguous and could be read as running from the breach itself [doc 2]. Tidewater's term comes from version v2 of its MSA [doc 2]. The v1 data protection clause is not in the excerpts, so I can't tell whether an amendment changed it.\n\n**Playbook assessment:** For MSAs, the playbook prefers notification within 48 hours. Both 24-hour deadlines meet or beat that, so neither is a red flag on this point. The excerpts don't mention sub-processor listing or approval, which is the other part of the preferred position, so that can't be assessed here.",
+          "generic_score": 4,
+          "generic_reason": "The answer states both 24-hour deadlines correctly, names both contracts and clause 11, and gives a useful note on the trigger difference, but it is padded with processing-instruction and sub-processor content the question did not ask for."
+        },
+        {
+          "id": "C3",
+          "skill": "NDA",
+          "question": "Which NDA lasts longer, Skylark's or Copperline's?",
+          "skill_score": 3,
+          "skill_reason": "The answer is correct, stating both NDAs run 3 years and citing clause 5 for each contract, but it is padded with survival, return-or-destroy, playbook and governing-law material that the question didn't ask for, so it falls short of concise.",
+          "skill_answer": "**Neither. Both NDAs run for 3 years**, with identical confidentiality survival. Copperline's term ends about a month later only because it started later.\n\n| NDA | Term | Confidentiality survival | Effective date | Return-or-destroy |\n|---|---|---|---|---|\n| Skylark (NDA-SKYLARK-001 v1) | \"3 years from the Effective Date\" (clause 5 Term) [doc 1] | 3 years after termination; indefinitely for trade secrets [doc 1] | 2024-07-11 (Preamble) [doc 7] | Within 15 days on request, confirmed in writing (clause 6) [doc 5] |\n| Copperline (NDA-COPPERLINE-001 v1) | \"3 years from the Effective Date\" (clause 5 Term) [doc 2] | 3 years after termination; indefinitely for trade secrets [doc 2] | 2024-08-10 (Preamble) [doc 8] | Within 15 days on request, confirmed in writing (clause 6) [doc 6] |\n\nThe contract terms are the same length. Copperline's Effective Date is 2024-08-10 [doc 8] and Skylark's is 2024-07-11 [doc 7], so Copperline's term expires about one month later on the calendar.\n\n**Playbook assessment:** Both NDAs match the preferred confidentiality position: at least 3 years' survival, indefinite protection for trade secrets, and a return-or-destroy obligation [doc 1][doc 2][doc 5][doc 6].\n\nThe excerpts don't include governing law or standard exclusions, so I can't assess those.",
+          "generic_score": 4,
+          "generic_reason": "The answer correctly states that both NDAs run 3 years and names the contracts and Clause 5, but it is padded with a table, an MSA aside, a playbook assessment and repeated points beyond what the question needed."
+        }
+      ],
+      "skipped": 0,
+      "optimization": {
+        "skill": "NDA",
+        "before_avg": 3.6666666666666665,
+        "after_avg": 4.666666666666667,
+        "old_rules": [
+          "State how long confidentiality obligations last after termination, and whether trade secrets are protected indefinitely.",
+          "List the standard exclusions and flag any that are missing.",
+          "Check for a return-or-destroy obligation and its deadline.",
+          "Compare governing law with the playbook's preferred jurisdiction."
+        ],
+        "new_rules": [
+          "Answer the exact question first in one or two sentences, citing the contract ID and clause number for every fact.",
+          "Distinguish the agreement term from the post-termination survival period of confidentiality obligations, and note whether trade secrets are protected indefinitely, but only report whichever the question asks about.",
+          "For comparison questions, give each contract's value with its citation, then state the result directly (longer, shorter, or equal).",
+          "Add at most one short playbook risk note when relevant; do not volunteer unrelated clauses such as exclusions, return-or-destroy, governing law, versions or related agreements unless asked.",
+          "When asked for a full review, list the standard exclusions and flag any that are missing, check the return-or-destroy obligation and its deadline, and compare governing law with the playbook's preferred jurisdiction."
+        ],
+        "rationale": "Every answer was correct and well cited but lost points for padding with clauses that were not asked about. The new rules require a direct, cited answer first and allow only one brief risk note. The full-review checklist is kept but only applies when a review is requested. The term vs. survival distinction is kept because it was accurate and useful.",
+        "questions": [
+          {
+            "id": "L7",
+            "before": 4,
+            "after": 5,
+            "reason": "The answer states the expected 2-year survival period and cites the contract and clause (NDA-LUMEN-001 v1, clause 5 Term), and its trade-secret carve-out and playbook risk note are brief and useful for a contracts lawyer."
+          },
+          {
+            "id": "A5",
+            "before": 4,
+            "after": 5,
+            "reason": "The answer states the expected 7-year term exactly, names the contract (NDA-BLUEHARBOR-001 v2) and the clause (clause 5, Term), and stays concise; no risk note was needed."
+          },
+          {
+            "id": "C3",
+            "before": 3,
+            "after": 4,
+            "reason": "The answer correctly states that both NDAs last 3 years and cites each contract and clause 5, but the table and closing sentence repeat the same fact, so it is padded rather than concise."
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "budget": 2000000,
+      "budget_reached": false,
+      "blocked_calls": 0,
+      "total": {
+        "input_tokens": 242130,
+        "output_tokens": 85830,
+        "cache_read_input_tokens": 945900,
+        "cache_creation_input_tokens": 10510,
+        "calls": 271,
+        "tokens": 1284370,
+        "usd": 2.9268
+      },
+      "by_task": {
+        "answer": {
+          "input_tokens": 87231,
+          "output_tokens": 55125,
+          "cache_read_input_tokens": 945900,
+          "cache_creation_input_tokens": 10510,
+          "calls": 91,
+          "tokens": 1098766,
+          "usd": 1.6932
+        },
+        "judge_answer": {
+          "input_tokens": 49636,
+          "output_tokens": 5855,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "calls": 61,
+          "tokens": 55491,
+          "usd": 0.3156
+        },
+        "verify_claims": {
+          "input_tokens": 44415,
+          "output_tokens": 8926,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "calls": 29,
+          "tokens": 53341,
+          "usd": 0.3562
+        },
+        "extract_claims": {
+          "input_tokens": 22525,
+          "output_tokens": 8603,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "calls": 29,
+          "tokens": 31128,
+          "usd": 0.2622
+        },
+        "judge_relevancy": {
+          "input_tokens": 21213,
+          "output_tokens": 3101,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "calls": 30,
+          "tokens": 24314,
+          "usd": 0.1469
+        },
+        "decompose": {
+          "input_tokens": 6653,
+          "output_tokens": 1133,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "calls": 13,
+          "tokens": 7786,
+          "usd": 0.0493
+        },
+        "revise": {
+          "input_tokens": 4721,
+          "output_tokens": 2139,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "calls": 3,
+          "tokens": 6860,
+          "usd": 0.0617
+        },
+        "classify_skill": {
+          "input_tokens": 4932,
+          "output_tokens": 577,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "calls": 14,
+          "tokens": 5509,
+          "usd": 0.0313
+        },
+        "optimize_skill": {
+          "input_tokens": 804,
+          "output_tokens": 371,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "calls": 1,
+          "tokens": 1175,
+          "usd": 0.0106
+        }
+      },
+      "by_stage": {
+        "retrieval": {
+          "input_tokens": 1536,
+          "output_tokens": 263,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "calls": 3,
+          "usd": 0.0114
+        },
+        "generation": {
+          "input_tokens": 127226,
+          "output_tokens": 41477,
+          "cache_read_input_tokens": 304790,
+          "cache_creation_input_tokens": 10510,
+          "calls": 131,
+          "usd": 1.452
+        },
+        "skills": {
+          "input_tokens": 113368,
+          "output_tokens": 44090,
+          "cache_read_input_tokens": 641110,
+          "cache_creation_input_tokens": 0,
+          "calls": 137,
+          "usd": 1.4635
+        }
+      }
     },
     "summary": {
       "recall@5 vector only": 0.867,
       "recall@5 hybrid": 0.85,
-      "recall@5 hybrid + rerank": 1.0
+      "recall@5 hybrid + rerank": 1.0,
+      "recall@5 full pipeline": 1.0,
+      "accuracy": 0.967,
+      "faithfulness": 0.987,
+      "relevancy": 3.97,
+      "claude tokens": 1284370,
+      "claude cost (est. USD)": 2.9268,
+      "skill NDA before->after": "3.67->4.67"
     }
   }
 }

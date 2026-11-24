@@ -19,6 +19,14 @@ def render_markdown(results: dict, meta: dict) -> str:
         f"30-question golden set (`data/eval/golden.json`)."
     )
     out.append("")
+    tokens = results.get("tokens") or {}
+    if tokens.get("budget_reached"):
+        out += [
+            f"> **Partial run:** the token cap of {tokens['budget']:,} was reached, so "
+            f"{tokens['blocked_calls']} Claude call(s) were not made and some questions were "
+            "skipped. Scores below cover only the questions that finished.",
+            "",
+        ]
 
     ret = results.get("retrieval")
     if ret:
@@ -75,7 +83,8 @@ def render_markdown(results: dict, meta: dict) -> str:
         ]
         out += [
             f"> **Not measured in this run:** {', '.join(missing)}. Run "
-            "`python backend/scripts/run_eval.py` (needs Claude API credits, ~USD 3-5).",
+            "`python backend/scripts/run_eval.py` (needs Claude API credits; capped by "
+            "`--max-tokens`).",
             "",
         ]
         if not any(p["name"] == "full pipeline" for p in (ret or {}).get("pipelines", [])):
@@ -107,6 +116,8 @@ def render_markdown(results: dict, meta: dict) -> str:
             "| Question type | Accuracy | n |",
             "|---|---|---|",
         ]
+        if gen.get("skipped"):
+            out += [f"| *{gen['skipped']} question(s) skipped: token cap* | | |"]
         for c, v in gen["by_category"].items():
             out.append(f"| {c} | {_pct(v['accuracy'])} | {v['n']} |")
         wrong = [q for q in gen["questions"] if not q["correct"]]
@@ -167,4 +178,33 @@ def render_markdown(results: dict, meta: dict) -> str:
                 "confirms the gain.",
             ]
         out.append("")
+    out += _token_section(tokens)
     return "\n".join(out)
+
+
+def _token_section(tokens: dict) -> list[str]:
+    total = tokens.get("total") or {}
+    if not total.get("calls"):
+        return []
+    cap = tokens.get("budget")
+    cap_text = f"{cap:,}" if cap else "none"
+    out = [
+        "## Claude token usage",
+        "",
+        f"{total['calls']} calls, {total['tokens']:,} tokens (cap {cap_text}), estimated "
+        f"USD {total['usd']:.2f} at list prices. The Anthropic Console shows the billed amount.",
+        "",
+        "| Stage | Calls | Input | Cache read | Cache write | Output | Est. USD |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for name, u in (tokens.get("by_stage") or {}).items():
+        out.append(
+            f"| {name} | {u['calls']} | {u['input_tokens']:,} | "
+            f"{u['cache_read_input_tokens']:,} | {u['cache_creation_input_tokens']:,} | "
+            f"{u['output_tokens']:,} | {u['usd']:.2f} |"
+        )
+    out += ["", "| Task | Calls | Tokens | Est. USD |", "|---|---|---|---|"]
+    for task, u in (tokens.get("by_task") or {}).items():
+        out.append(f"| {task} | {u['calls']} | {u['tokens']:,} | {u['usd']:.2f} |")
+    out.append("")
+    return out

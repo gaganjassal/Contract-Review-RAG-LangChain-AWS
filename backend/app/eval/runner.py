@@ -24,7 +24,8 @@ from pathlib import Path
 
 from app.agents.rag_chain import build_rag_chain, pipeline_fetcher
 from app.agents.skills import SKILLS, Skill, route_skill
-from app.core.llm import AnswerLLM, System, Usage
+from app.core.llm import AnswerLLM, System, Usage, with_meter
+from app.core.usage import TokenBudgetExceeded, TokenMeter, diff
 from app.eval.metrics import score_question, summarize
 from app.services.retrieval import NoReranker, RetrievalOptions, RetrievalPipeline
 
@@ -61,6 +62,19 @@ def _relevant(q: dict) -> set[str]:
     return {_key(r["contract_id"], r["clause_key"]) for r in q["relevant"]}
 
 
+def _until_budget(fn):
+    """Per-question wrapper: once the token budget is spent, the remaining questions are
+    skipped (None) instead of failing the whole run, so finished questions are kept."""
+
+    def wrapped(item):
+        try:
+            return fn(item)
+        except TokenBudgetExceeded:
+            return None
+
+    return wrapped
+
+
 # --------------------------------------------------------------------------- retrieval
 def retrieval_eval(
     pipeline: RetrievalPipeline, llm: AnswerLLM, golden: list[dict], ks=KS, specs=PIPELINES
@@ -76,7 +90,10 @@ def retrieval_eval(
         )
         rows = []
         for q in golden:
-            docs = fetch(q["question"])["docs"]
+            try:
+                docs = fetch(q["question"])["docs"]
+            except TokenBudgetExceeded:
+                continue
             ranked = [_key(d.metadata["contract_id"], d.metadata["clause_key"]) for d in docs]
             row = score_question(ranked, _relevant(q), ks)
             row.update(id=q["id"], category=q["category"], top=ranked[:5])
@@ -161,7 +178,7 @@ def generation_eval(
         }
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        rows = list(pool.map(one, golden))
+        rows = [r for r in pool.map(_until_budget(one), golden) if r is not None]
 
     n = len(rows) or 1
     faiths = [r["faithfulness"] for r in rows if r["faithfulness"] is not None]
@@ -185,6 +202,8 @@ def generation_eval(
             for c, rs in sorted(by_cat.items())
         },
         "usage": usage.as_dict(),
+        "answered": len(rows),
+        "skipped": len(golden) - len(rows),
         "questions": rows,
     }
 
@@ -250,7 +269,10 @@ def skills_eval(
     opts = RetrievalOptions(mode="hybrid", rerank=not isinstance(pipeline.reranker, NoReranker))
     routed = []
     for q in golden:
-        choice = route_skill(q["question"], llm)
+        try:
+            choice = route_skill(q["question"], llm)
+        except TokenBudgetExceeded:
+            break
         if choice.skill.name != "GENERAL":
             routed.append((q, choice.skill))
 
@@ -282,7 +304,7 @@ def skills_eval(
         }
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        rows = list(pool.map(ab, routed))
+        rows = [r for r in pool.map(_until_budget(ab), routed) if r is not None]
 
     per_skill: dict[str, dict] = {}
     for r in rows:
@@ -295,7 +317,12 @@ def skills_eval(
         s["generic"] /= s["n"]
         s["gain"] = s["skill"] - s["generic"]
 
-    result = {"per_skill": per_skill, "questions": rows, "optimization": None}
+    result = {
+        "per_skill": per_skill,
+        "questions": rows,
+        "skipped": len(routed) - len(rows),
+        "optimization": None,
+    }
     if not per_skill:
         return result
 
@@ -306,15 +333,18 @@ def skills_eval(
     feedback = "\n\n".join(
         f"Q: {r['question']}\nScore {r['skill_score']}/5 - {r['skill_reason']}" for r in graded
     )
-    proposal = llm.generate_json(
-        OPTIMIZE_SYSTEM,
-        "Current rules:\n"
-        + "\n".join(f"- {x}" for x in pack.rules)
-        + "\n\nGraded answers:\n"
-        + feedback,
-        OPTIMIZE_SCHEMA,
-        task="optimize_skill",
-    )
+    try:
+        proposal = llm.generate_json(
+            OPTIMIZE_SYSTEM,
+            "Current rules:\n"
+            + "\n".join(f"- {x}" for x in pack.rules)
+            + "\n\nGraded answers:\n"
+            + feedback,
+            OPTIMIZE_SCHEMA,
+            task="optimize_skill",
+        )
+    except TokenBudgetExceeded:
+        return result
     new_rules = tuple(r for r in proposal.get("rules", []) if r.strip())[:6] or pack.rules
     optimized = replace(pack, rules=new_rules)
     by_id = {q["id"]: q for q in golden}
@@ -326,8 +356,10 @@ def skills_eval(
         return {"id": r["id"], "before": r["skill_score"], "after": score, "reason": reason}
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        after = list(pool.map(rescore, graded))
-    n = len(after) or 1
+        after = [a for a in pool.map(_until_budget(rescore), graded) if a is not None]
+    if not after:
+        return result
+    n = len(after)
     result["optimization"] = {
         "skill": weakest,
         "before_avg": sum(a["before"] for a in after) / n,
@@ -348,19 +380,39 @@ def run(
     system: System,
     golden: list[dict],
     *,
-    workers: int = 4,
+    workers: int = 1,
     use_llm: bool = True,
+    meter: TokenMeter | None = None,
 ) -> dict:
     """use_llm=False measures retrieval without the one stage that needs an LLM call
-    (decomposition) - e.g. when no Claude credits are available."""
+    (decomposition) - e.g. when no Claude credits are available.
+
+    Every Claude call goes through `meter` (a fresh uncapped one if none is given): the results
+    carry the tokens and estimated cost per stage and per task. When the meter's budget is
+    spent, the remaining questions are skipped and the run is marked `budget_reached`.
+    """
+    meter = meter or TokenMeter()
+    llm = with_meter(llm, meter)
+    stages: dict[str, dict] = {}
     results: dict = {}
+
+    def stage(name: str, fn):
+        before = meter.total
+        results[name] = fn()
+        spent = diff(meter.total, before)
+        stages[name] = {**spent.as_dict(), "usd": round(meter.prices.cost(spent), 4)}
+
     if kind in {"retrieval", "full"}:
         specs = PIPELINES if use_llm else tuple(s for s in PIPELINES if not s.decompose)
-        results["retrieval"] = retrieval_eval(pipeline, llm, golden, specs=specs)
+        stage("retrieval", lambda: retrieval_eval(pipeline, llm, golden, specs=specs))
     if kind in {"generation", "full"}:
-        results["generation"] = generation_eval(pipeline, llm, system, golden, workers=workers)
+        stage(
+            "generation",
+            lambda: generation_eval(pipeline, llm, system, golden, workers=workers),
+        )
     if kind in {"skills", "full"}:
-        results["skills"] = skills_eval(pipeline, llm, system, golden, workers=workers)
+        stage("skills", lambda: skills_eval(pipeline, llm, system, golden, workers=workers))
+    results["tokens"] = {**meter.snapshot(), "by_stage": stages}
     results["summary"] = _headline(results)
     return results
 
@@ -375,6 +427,12 @@ def _headline(results: dict) -> dict:
         if g["faithfulness"] is not None:
             h["faithfulness"] = round(g["faithfulness"], 3)
         h["relevancy"] = round(g["relevancy"], 2)
+    t = results.get("tokens") or {}
+    if t.get("total", {}).get("calls"):
+        h["claude tokens"] = t["total"]["tokens"]
+        h["claude cost (est. USD)"] = t["total"]["usd"]
+    if t.get("budget_reached"):
+        h["stopped"] = f"token budget of {t['budget']:,} reached - results are partial"
     opt = (results.get("skills") or {}).get("optimization")
     if opt:
         h[f"skill {opt['skill']} before->after"] = (

@@ -57,16 +57,16 @@ export function Eval() {
                 onClick={() => start.mutate("retrieval")}>
           Run retrieval eval
         </button>
-        <span className="muted small">embeddings only, well under USD 0.05</span>
+        <span className="muted small">embeddings + 3 small Claude calls</span>
         <button type="button" className="btn" disabled={running || start.isPending}
                 onClick={() => {
-                  if (confirm("The full evaluation makes ~300 Claude calls (roughly USD 3-5). Run it?")) {
+                  if (confirm("The full evaluation makes a few hundred Claude calls. It stops at the server's token cap (EVAL_MAX_TOKENS) and reports what it spent. Run it?")) {
                     start.mutate("full");
                   }
                 }}>
           Run full eval
         </button>
-        <span className="muted small">answers, fact-checks and skill A/B, roughly USD 3-5</span>
+        <span className="muted small">answers, fact-checks and skill A/B; capped by tokens</span>
         {running && <span className="badge warn">running…</span>}
         {start.isError && <span className="error">{(start.error as Error).message}</span>}
       </div>
@@ -118,8 +118,42 @@ function RunDetail({ run }: { run: EvalRun }) {
   }));
   const pipes = ret?.pipelines.map((p) => p.name) ?? [];
 
+  const t = r.tokens;
+
   return (
     <>
+      {t && t.total.calls > 0 && (
+        <>
+          <h2>Claude token usage</h2>
+          {t.budget_reached && (
+            <p className="error">
+              Stopped at the token cap ({t.budget?.toLocaleString()}): results cover only the
+              questions that finished.
+            </p>
+          )}
+          <div className="tiles">
+            <Tile label="Claude calls" value={String(t.total.calls)} />
+            <Tile label="Tokens (incl. cache)" value={t.total.tokens.toLocaleString()} />
+            <Tile label="Estimated USD (list price)" value={t.total.usd.toFixed(2)} />
+            <Tile label="Token cap" value={t.budget ? t.budget.toLocaleString() : "none"} />
+          </div>
+          <div className="panel" style={{ padding: 0, overflowX: "auto" }}>
+            <table>
+              <thead>
+                <tr><th>Task</th><th>Calls</th><th>Tokens</th><th>Est. USD</th></tr>
+              </thead>
+              <tbody>
+                {Object.entries(t.by_task).map(([task, u]) => (
+                  <tr key={task}>
+                    <td>{task}</td><td>{u.calls}</td><td>{u.tokens.toLocaleString()}</td>
+                    <td>{u.usd.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       {ret && (
         <>
           <h2>Retrieval (run #{run.id})</h2>

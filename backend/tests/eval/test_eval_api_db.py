@@ -123,3 +123,37 @@ def test_correctness_is_strict():
     assert runner.correct("The cap is USD 3,500,000 [doc 1].", ["USD 3,500,000"])
     assert not runner.correct("The cap is USD 3.5 million.", ["USD 3,500,000"])
     assert not runner.correct("24 hours [doc 1]", ["24 hours", "48 hours"])
+
+
+def test_token_cap_stops_a_run_and_keeps_finished_questions(client):
+    from app.core.llm import Usage
+    from app.core.usage import TokenMeter
+    from app.eval.report import render_markdown
+
+    llm = client.svc.llm
+    fake = getattr(llm, "inner", llm)
+    fake.usage_per_call = Usage(input_tokens=1000, output_tokens=100, calls=1)
+    try:
+        meter = TokenMeter(budget=20_000)
+        out = runner.run(
+            "generation", client.svc.pipeline, llm, client.svc.system, GOLDEN[:10], meter=meter
+        )
+    finally:
+        fake.usage_per_call = Usage(calls=1)
+    gen, tokens = out["generation"], out["tokens"]
+    assert tokens["budget_reached"] and tokens["blocked_calls"] >= 1
+    assert 0 < gen["answered"] < 10 and gen["answered"] + gen["skipped"] == 10
+    # at most one call of overshoot with one worker
+    assert tokens["total"]["tokens"] <= 20_000 + 1100
+    assert tokens["by_stage"]["generation"]["calls"] == tokens["total"]["calls"]
+    assert "stopped" in out["summary"]
+    md = render_markdown(out, {})
+    assert "Partial run" in md and "## Claude token usage" in md
+
+
+def test_api_run_records_its_token_cap(client):
+    r = client.post("/eval/run", json={"kind": "retrieval", "max_tokens": 12345})
+    assert r.status_code == 202 and r.json()["max_tokens"] == 12345
+    run = _wait(client, r.json()["id"])
+    assert run["status"] == "done", run.get("error")
+    assert run["results"]["tokens"]["budget"] == 12345

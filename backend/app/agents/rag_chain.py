@@ -31,6 +31,7 @@ from app.agents.query import decompose, is_comparison
 from app.agents.skills import Skill, SkillChoice, route_skill
 from app.agents.verification import VerificationReport, verify_answer
 from app.core.llm import AnswerLLM, LLMReply, System, Usage
+from app.core.usage import TokenBudgetExceeded
 from app.services.citations import (
     REFUSAL_MESSAGE,
     REFUSAL_SENTINEL,
@@ -67,6 +68,8 @@ def pipeline_fetcher(
         if wants:
             try:
                 subs = decompose(llm, question)
+            except TokenBudgetExceeded:
+                raise  # the run is out of budget - stop, don't silently degrade
             except Exception:  # a failed helper call must not fail the question
                 log.warning("decomposition failed; using a single search", exc_info=True)
                 subs = []

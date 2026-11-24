@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     anthropic_max_tokens: int = 16000
     playbook_path: Path = REPO_ROOT / "data" / "playbook.md"
     golden_path: Path = REPO_ROOT / "data" / "eval" / "golden.json"
+    # Hard cap on Claude tokens (input + output + cache) per evaluation run; 0 = no cap.
+    eval_max_tokens: int = 2_000_000
 
     # --- Embeddings ---------------------------------------------------------------------------
     embeddings_provider: Literal["openai", "hashing"] = "openai"

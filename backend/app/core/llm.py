@@ -14,14 +14,18 @@ Runnables where a chain needs it. The SDK exposes everything this project uses f
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from app.core.config import Effort, Settings
 from app.core.tracing import traced
+
+if TYPE_CHECKING:
+    from app.core.usage import TokenMeter
 
 log = logging.getLogger(__name__)
 
@@ -126,11 +130,21 @@ class AnthropicLLM:
             anthropic.Anthropic(api_key=key.get_secret_value()) if key else (anthropic.Anthropic())
         )
         self.s = settings
+        self.meter: TokenMeter | None = None
+
+    def with_meter(self, meter: TokenMeter) -> AnthropicLLM:
+        """A view of this client (same HTTP client) whose calls are counted and capped by
+        `meter`. Calls made through the original are not counted."""
+        other = copy.copy(self)
+        other.meter = meter
+        return other
 
     # ------------------------------------------------------------------ single calls
     def _create(
         self, *, system: System, messages: list[dict], output_config: dict, task: str
     ) -> tuple[Any, Usage]:
+        if self.meter is not None:
+            self.meter.check(task)
         response = self._client.beta.messages.create(
             model=self.s.anthropic_model,
             max_tokens=self.s.anthropic_max_tokens,
@@ -151,6 +165,8 @@ class AnthropicLLM:
             u.cache_read_input_tokens,
             u.cache_creation_input_tokens,
         )
+        if self.meter is not None:
+            self.meter.record(task, u)
         return response, u
 
     @traced("claude.generate", run_type="llm")
@@ -213,6 +229,8 @@ class AnthropicLLM:
             },
         ]
         for _ in range(12):  # hard stop on runaway tool loops
+            if self.meter is not None:
+                self.meter.check("chat")
             with self._client.beta.messages.stream(
                 model=self.s.anthropic_model,
                 max_tokens=self.s.anthropic_max_tokens,
@@ -229,6 +247,8 @@ class AnthropicLLM:
                 final = stream.get_final_message()
             step = Usage.from_api(final.usage)
             usage.add(step)
+            if self.meter is not None:
+                self.meter.record("chat", step)
             log.info(
                 "llm task=chat stop=%s in=%s out=%s cache_read=%s cache_write=%s",
                 final.stop_reason,
@@ -299,7 +319,11 @@ class FakeLLM:
         responder: Callable[[str, str], str] | None = None,
         json_responders: dict[str, Callable[[str, str], dict]] | None = None,
         chat_responder: ChatResponder | None = None,
+        usage_per_call: Usage | None = None,
     ) -> None:
+        # usage_per_call: pretend token counts, so tests can exercise metering and the cap
+        self.usage_per_call = usage_per_call or Usage(calls=1)
+        self.meter: TokenMeter | None = None
         self.calls: list[tuple[str, str]] = []
         self.json_calls: list[tuple[str, str]] = []
         self.chat_calls: list[list[dict]] = []
@@ -307,13 +331,27 @@ class FakeLLM:
         self._json = json_responders or {}
         self._chat = chat_responder or (lambda _m, _mem: "Per the clause [doc 1].")
 
+    def with_meter(self, meter: TokenMeter) -> FakeLLM:
+        other = copy.copy(self)
+        other.meter = meter
+        return other
+
+    def _metered(self, task: str) -> Usage:
+        u = Usage().add(self.usage_per_call)
+        if self.meter is not None:
+            self.meter.check(task)
+            self.meter.record(task, u)
+        return u
+
     def generate(
         self, system: System, user: str, *, task: str = "answer", effort: Effort | None = None
     ) -> LLMReply:
+        usage = self._metered(task)
         self.calls.append((system_text(system), user))
-        return LLMReply(self._responder(system_text(system), user), Usage(calls=1))
+        return LLMReply(self._responder(system_text(system), user), usage)
 
     def generate_json(self, system: str, user: str, schema: dict, *, task: str) -> dict:
+        self._metered(task)
         self.json_calls.append((task, user))
         if task in self._json:
             return self._json[task](system, user)
@@ -322,6 +360,7 @@ class FakeLLM:
     def converse_stream(
         self, system: System, messages: list[dict], *, memory: MemoryBackend | None
     ) -> Iterator[ConverseEvent]:
+        usage = self._metered("chat")
         self.chat_calls.append(messages)
         before = getattr(memory, "writes", 0)
         text = self._chat(messages, memory)
@@ -329,7 +368,7 @@ class FakeLLM:
             yield ("text", word + " ")
         assistant = {"role": "assistant", "content": [{"type": "text", "text": text}]}
         writes = getattr(memory, "writes", 0) - before
-        yield ("final", ConverseResult(text, [assistant], Usage(calls=1), writes, messages[-1]))
+        yield ("final", ConverseResult(text, [assistant], usage, writes, messages[-1]))
 
 
 # --------------------------------------------------------------------------- PII wrapper
@@ -351,6 +390,9 @@ class RedactingLLM:
     def __init__(self, inner: AnswerLLM, redactor: Redactor) -> None:
         self.inner = inner
         self.redactor = redactor
+
+    def with_meter(self, meter: TokenMeter) -> RedactingLLM:
+        return RedactingLLM(with_meter(self.inner, meter), self.redactor)
 
     def generate(
         self, system: System, user: str, *, task: str = "answer", effort: Effort | None = None
@@ -395,6 +437,15 @@ def _default_json(task: str) -> dict:
         "extract_claims": {"claims": []},
         "verify_claims": {"verdicts": []},
     }.get(task, {})
+
+
+def with_meter(llm: AnswerLLM, meter: TokenMeter) -> AnswerLLM:
+    """`llm` with its calls counted and capped by `meter` (unchanged if it cannot be metered)."""
+    fn = getattr(llm, "with_meter", None)
+    if fn is None:
+        log.warning("%s cannot be metered; token cap not enforced", type(llm).__name__)
+        return llm
+    return fn(meter)
 
 
 def build_llm(settings: Settings) -> AnswerLLM:
