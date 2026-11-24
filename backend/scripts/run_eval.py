@@ -104,7 +104,7 @@ def main() -> None:
         meta = {
             "date": dt.date.today().isoformat(),
             "release": settings.release,
-            "model": settings.anthropic_model,
+            "model": settings.model_summary(),
             "embeddings": settings.openai_embedding_model,
         }
         args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -121,6 +121,9 @@ def main() -> None:
         for task, row in results["tokens"]["by_task"].items():
             calls, tokens, usd = row["calls"], row["tokens"], row["usd"]
             print(f"  {task:<16} {calls:>4} calls {tokens:>10,} tokens  ~USD {usd:.2f}")
+        for model, row in results["tokens"].get("by_model", {}).items():
+            calls, tokens, usd = row["calls"], row["tokens"], row["usd"]
+            print(f"  {model:<22} {calls:>4} calls {tokens:>10,} tokens  ~USD {usd:.2f}")
         print(f"wrote {args.out.relative_to(ROOT)} and {args.out.with_suffix('.json').name}")
     finally:
         if server is not None:

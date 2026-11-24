@@ -11,6 +11,10 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
+# Which Claude calls go to which model tier (task names as passed to the LLM client).
+HELPER_TASKS = frozenset({"classify_skill", "decompose", "extract_claims"})
+STRONG_TASKS = frozenset({"verify_claims", "judge_answer", "judge_relevancy", "optimize_skill"})
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -28,7 +32,14 @@ class Settings(BaseSettings):
 
     # --- Generation ---------------------------------------------------------------------------
     llm_provider: Literal["anthropic", "fake"] = "anthropic"
-    anthropic_model: str = "claude-opus-5-5"
+    # Model per task (see `model_for`): answers on Sonnet, simple helpers on Haiku, and the
+    # checks that grade other calls (CoVe verifier, eval judges) on the strongest model.
+    anthropic_model: str = "claude-sonnet-5-5"  # answers, chat turns, revisions, everything else
+    anthropic_helper_model: str = "claude-haiku-5-5"  # HELPER_TASKS
+    anthropic_strong_model: str = "claude-opus-5-5"  # STRONG_TASKS
+    # Per-task overrides, highest precedence. In .env as JSON:
+    #   ANTHROPIC_TASK_MODELS={"contextualize": "claude-haiku-5-5", "answer": "claude-opus-5-5"}
+    anthropic_task_models: dict[str, str] = {}
     anthropic_effort: Effort = "medium"  # final answers
     anthropic_helper_effort: Effort = "low"  # rewrites, query generation, claim checks
     anthropic_max_tokens: int = 16000
@@ -85,6 +96,27 @@ class Settings(BaseSettings):
     clear_tool_uses_trigger_tokens: int = 30000  # server-side clearing of old memory-tool results
     clear_tool_uses_keep: int = 3
     compaction_trigger_tokens: int = 150000  # server-side compaction of long conversations
+
+    def model_for(self, task: str) -> str:
+        """The Claude model for one call: per-task override > helper tier > strong tier >
+        the default (answer) model."""
+        if task in self.anthropic_task_models:
+            return self.anthropic_task_models[task]
+        if task in HELPER_TASKS:
+            return self.anthropic_helper_model
+        if task in STRONG_TASKS:
+            return self.anthropic_strong_model
+        return self.anthropic_model
+
+    def model_summary(self) -> str:
+        """One line for reports and traces, e.g. 'answers claude-sonnet-5-5, helpers ...'."""
+        parts = [
+            f"answers {self.anthropic_model}",
+            f"helpers {self.anthropic_helper_model}",
+            f"verifier/judges {self.anthropic_strong_model}",
+        ]
+        parts += [f"{t} {m}" for t, m in sorted(self.anthropic_task_models.items())]
+        return ", ".join(parts)
 
 
 @lru_cache

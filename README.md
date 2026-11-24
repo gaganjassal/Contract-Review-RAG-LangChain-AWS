@@ -85,7 +85,16 @@ Each section follows **concept → why it matters → where it is in the code**.
 - **Code.** [`backend/app/agents/rag_chain.py`](backend/app/agents/rag_chain.py), [`citations.py`](backend/app/services/citations.py)
 
 ### 6. Claude through the Anthropic SDK
-- **Concept.** All generation uses the official `anthropic` SDK (`claude-opus-5-5`), wrapped in LCEL `RunnableLambda`s where a chain needs it. Answers run at `effort=medium`; small helper calls (rewrites, query generation, claim checks) at `effort=low` with **structured outputs** (`output_config.format` JSON schemas), so they always return parseable JSON. Server-side refusal fallback is on.
+- **Concept.** All generation uses the official `anthropic` SDK, wrapped in LCEL `RunnableLambda`s where a chain needs it. Answers run at `effort=medium`; small helper calls (rewrites, query generation, claim checks) at `effort=low` with **structured outputs** (`output_config.format` JSON schemas), so they always return parseable JSON. Server-side refusal fallback is on (except on Haiku, which has none).
+- **Model per task.** Each call picks its model from its task name (`Settings.model_for`), and is priced at that model's list price in the token report:
+
+  | Tier | Tasks | Default | Setting |
+  |---|---|---|---|
+  | Answers | `answer`, `chat`, `revise`, `contextualize`, `multi_query` | `claude-sonnet-5-5` | `ANTHROPIC_MODEL` |
+  | Simple helpers | `classify_skill`, `decompose`, `extract_claims` | `claude-haiku-5-5` | `ANTHROPIC_HELPER_MODEL` |
+  | Checks that grade other calls | `verify_claims`, `judge_answer`, `judge_relevancy`, `optimize_skill` | `claude-opus-5-5` | `ANTHROPIC_STRONG_MODEL` |
+
+  Any single task can be moved with `ANTHROPIC_TASK_MODELS` (JSON). The verifier and judges stay on the strongest model so a cheaper answer model is graded by a stricter one, not by itself. The published eval results below were measured with every task on `claude-opus-5-5`; re-run `scripts/run_eval.py` to measure this split.
 - **Why it matters.** Prompt caching, the Memory Tool and context management (sections 14–16) are first-class in the SDK. One thin `AnswerLLM` interface lets tests swap in a scripted `FakeLLM`, so CI never spends money.
 - **Code.** [`backend/app/core/llm.py`](backend/app/core/llm.py)
 
