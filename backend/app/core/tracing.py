@@ -38,6 +38,7 @@ class TracingConfigError(RuntimeError):
 class _Tracing:
     client: Any
     project: str
+    address: dict | None
     tags: list[str]
     metadata: dict
     scrub: Callable[[dict], dict]
@@ -76,13 +77,23 @@ def configure(
     kwargs = {"api_key": settings.langsmith_api_key.get_secret_value()}
     if settings.langsmith_endpoint:
         kwargs["api_url"] = settings.langsmith_endpoint
-    client = client_factory(**kwargs)
+    address = _agent_address(settings)
+    scrub = _make_scrubber(redact)
+    # Scrub at the client too: LangChain's own Runnable spans nest under our traces and reuse
+    # this client, but never pass through @traced's process_inputs. Without this, every
+    # RunnableSequence/RunnableAssign span would carry the raw question and clause text.
+    client = client_factory(**kwargs, hide_inputs=scrub, hide_outputs=scrub)
     auth_check(client)
 
-    scrub = _make_scrubber(redact)
+    where = (
+        f"{address['id']}/{address['environment'].lower()}"
+        if address
+        else settings.langsmith_project
+    )
     _ACTIVE = _Tracing(
         client=client,
         project=settings.langsmith_project,
+        address=address,
         tags=[f"release:{settings.release}"],
         metadata={
             "release": settings.release,
@@ -93,10 +104,30 @@ def configure(
         },
         scrub=scrub,
     )
-    log.info(
-        "LangSmith tracing on: project=%s release=%s", settings.langsmith_project, settings.release
-    )
-    return TracingStatus(True, settings.langsmith_project, settings.release, "auth ok")
+    log.info("LangSmith tracing on: destination=%s release=%s", where, settings.release)
+    return TracingStatus(True, where, settings.release, "auth ok")
+
+
+def _agent_address(settings: Settings) -> dict | None:
+    """LANGSMITH_AGENT_ID + LANGSMITH_AGENT_ENVIRONMENT -> an agent address, or None.
+
+    Half an address (or an invalid one) is a startup error, not a silent fallback to a
+    project nobody looks at.
+    """
+    agent, env = settings.langsmith_agent_id, settings.langsmith_agent_environment
+    if not agent and not env:
+        return None
+    if not (agent and env):
+        raise TracingConfigError(
+            "Set both LANGSMITH_AGENT_ID and LANGSMITH_AGENT_ENVIRONMENT, or neither."
+        )
+    from langsmith import agent_address
+    from langsmith.utils import LangSmithUserError
+
+    try:
+        return agent_address(agent, env)
+    except LangSmithUserError as e:
+        raise TracingConfigError(f"Invalid LangSmith agent address: {e}") from e
 
 
 def auth_check(client: Any) -> None:
@@ -142,11 +173,15 @@ def traced(name: str, run_type: str = "chain"):
             from langsmith import traceable
 
             t = _ACTIVE
+            dest = {"address": t.address} if t.address else {"project_name": t.project}
             return traceable(
                 name=name,
                 run_type=run_type,
                 client=t.client,
-                project_name=t.project,
+                # Settings come from .env, not os.environ, so the SDK's own LANGSMITH_TRACING
+                # check would see nothing and drop every span. Force it on explicitly.
+                enabled=True,
+                **dest,
                 tags=t.tags,
                 metadata=t.metadata,
                 process_inputs=t.scrub,

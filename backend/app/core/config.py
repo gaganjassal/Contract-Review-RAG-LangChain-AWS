@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     langsmith_tracing: bool = False
     langsmith_api_key: SecretStr | None = None
     langsmith_project: str = "contractreview"
+    # Agent address: when both are set, traces go to the agent's environment project
+    # (e.g. contractreview-local / -staging / -production) instead of LANGSMITH_PROJECT.
+    langsmith_agent_id: str | None = None
+    langsmith_agent_environment: str | None = None  # local | development | staging | production
     langsmith_endpoint: str | None = None  # e.g. the EU region endpoint
     release: str = "dev"  # set to the git SHA in CI / deployments; tagged on every trace
 

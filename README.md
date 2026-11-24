@@ -201,6 +201,15 @@ An honest note: on questions phrased in normal language (e.g. *"What does the SC
   - **Fail loudly:** the classic failure is a typo'd key that silently records nothing for weeks. Here the app runs an authenticated check at startup and **refuses to start** if the key is missing or rejected.
   - **Release tags:** a quality drop can be traced to the deploy that caused it.
   - **Privacy:** trace inputs and outputs pass through the same PII redactor; a tracing vendor is a third party too.
+- **Two traps found by testing against the real service.**
+
+  | Trap | What happened | Fix |
+  |---|---|---|
+  | Tracing "on" but nothing recorded | Settings are read from `.env`, not the process environment, so the SDK's own `LANGSMITH_TRACING` check saw nothing and dropped every span, even after the startup auth check passed | `@traced` passes `enabled=True` explicitly |
+  | Names leaking through LangChain spans | LCEL's own `RunnableSequence` / `RunnableAssign` spans nest under our traces but skip the decorator's scrubber; in a live check, 17 of 23 spans carried a person's name | the scrubber is also the client's `hide_inputs` / `hide_outputs`, so every span is redacted |
+
+  Unit tests pin both fixes. A live check (one contract, one question) found 23 spans, release-tagged, with no names in any of them.
+- **Destination.** `LANGSMITH_PROJECT`, or an agent address (`LANGSMITH_AGENT_ID` + `LANGSMITH_AGENT_ENVIRONMENT`) so local, staging and production land in separate projects. Half an address is a startup error.
 - **Code.** [`backend/app/core/tracing.py`](backend/app/core/tracing.py)
 
 ### 20. Citations you can click: original files and clause history
