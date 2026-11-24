@@ -5,7 +5,14 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.config import Settings
-from app.core.llm import AnthropicLLM, FakeLLM, RedactingLLM, Usage, with_meter
+from app.core.llm import (
+    AnthropicLLM,
+    FakeLLM,
+    RedactingLLM,
+    Usage,
+    with_history_marker,
+    with_meter,
+)
 from app.core.usage import Prices, TokenBudgetExceeded, TokenMeter, total_tokens
 
 CALL = Usage(input_tokens=1000, output_tokens=200, cache_read_input_tokens=3000, calls=1)
@@ -171,6 +178,66 @@ def test_each_call_is_priced_at_its_own_model():
     assert snap["by_model"]["claude-haiku-5-5"]["usd"] == pytest.approx(haiku, abs=1e-4)
     assert snap["by_model"]["claude-opus-5-5"]["usd"] == pytest.approx(opus, abs=1e-4)
     assert m.usd == pytest.approx(haiku + opus)
+
+
+# ------------------------------------------------------------------ chat history caching
+def _history():
+    return [
+        {"role": "user", "content": "Q1"},
+        {"role": "assistant", "content": [{"type": "text", "text": "A1"}]},
+        {"role": "user", "content": "Q2"},
+    ]
+
+
+def test_history_marker_sits_on_the_newest_block_only():
+    sent = with_history_marker(_history())
+    marked = [b for m in sent for b in m["content"] if "cache_control" in b]
+    assert marked == [{"type": "text", "text": "Q2", "cache_control": {"type": "ephemeral"}}]
+
+
+def test_history_marker_never_changes_the_stored_history():
+    history = _history()
+    before = repr(history)
+    with_history_marker(history)
+    assert repr(history) == before  # append-only: the stored bytes stay as they were
+
+
+def test_earlier_turns_are_sent_identically_on_the_next_request():
+    """The cache only matches an unchanged prefix: turn 1 must look the same in request 2."""
+    first = with_history_marker(_history())
+    second = with_history_marker(
+        [
+            *_history(),
+            {"role": "assistant", "content": [{"type": "text", "text": "A2"}]},
+            {"role": "user", "content": "Q3"},
+        ]
+    )
+
+    def strip(msgs):
+        return [
+            {
+                **m,
+                "content": [
+                    {k: v for k, v in b.items() if k != "cache_control"} for b in m["content"]
+                ],
+            }
+            for m in msgs
+        ]
+
+    assert strip(second)[:3] == strip(first)  # same blocks, only the marker moved
+
+
+def test_tool_results_get_the_marker_inside_a_turn():
+    history = [
+        *_history(),
+        {"role": "assistant", "content": [{"type": "tool_use", "id": "t1"}]},
+        {
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "notes"}],
+        },
+    ]
+    last = with_history_marker(history)[-1]["content"][-1]
+    assert last["type"] == "tool_result" and last["cache_control"] == {"type": "ephemeral"}
 
 
 def test_unknown_models_are_estimated_at_the_default_rates():

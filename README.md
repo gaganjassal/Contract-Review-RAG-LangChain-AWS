@@ -165,7 +165,7 @@ An honest note: on questions phrased in normal language (e.g. *"What does the SC
 
 ### 14. Prompt caching
 - **Concept.** Caching is a **prefix match**: the API reuses everything up to a `cache_control` breakpoint if every byte before it is identical. So requests are ordered stable → volatile: `system = [rules] [firm playbook ← breakpoint]`, then `user = [skill pack] [excerpts] [question]`.
-- **Why it matters.** The ~6K-token playbook is sent with every question. Measured on two identical calls: the first wrote **10,510** tokens to the cache, the second read all **10,510** back, at about a tenth of the normal input price. Putting the per-question skill pack in the system prompt would have invalidated the cache on every switch.
+- **Why it matters.** The ~6K-token playbook is sent with every question. Measured on two identical calls: the first wrote **10,510** tokens to the cache, the second read all **10,510** back, at a twentieth of the normal input price (cache reads are 0.05x input). Putting the per-question skill pack in the system prompt would have invalidated the cache on every switch.
 - **Code.** [`backend/app/agents/prompts.py`](backend/app/agents/prompts.py); usage (`cache_read_input_tokens`) is returned by every endpoint.
 
 ### 15. Matter memory with Claude's Memory Tool
@@ -186,6 +186,16 @@ An honest note: on questions phrased in normal language (e.g. *"What does the SC
   - **compaction** summarises older turns once it passes 150K tokens.
 - **Why it matters.** Editing or trimming history in our own code would break the prompt cache and the model's continuity of reasoning. The API does it safely instead. The one client-side trim is the cheap follow-up rewrite (section 12), which only needs recent turns.
 - **Corrections stay append-only too.** If CoVe revises an answer, the next turn carries a note with the corrected version instead of rewriting the stored history.
+- **The history itself is cached.** A second, moving breakpoint goes on the newest block of every chat request (`with_history_marker`), so each request reads the whole earlier conversation from the cache and writes only what was added since the last one. Cache writes bill only the part past the longest cached prefix, so the marker never re-writes old turns. Only the copy sent to the API carries the marker; the stored history is unchanged. Measured on a live 4-turn chat:
+
+  | Turn | Uncached input | Cache read | Cache write (new part only) |
+  |---|---|---|---|
+  | 1 (2 requests: memory check, then answer) | 4 / 2 | 0 / 13,071 | 13,071 / 88 |
+  | 2 | 4 | 13,071 | 1,323 |
+  | 3 | 4 | 14,394 | 1,213 |
+  | 4 | 4 | 15,607 | 1,800 |
+
+  Before this, only the 10,510-token system prompt was cached and every earlier turn was re-billed at the full input price on every request.
 - **Code.** `converse_stream` in [`llm.py`](backend/app/core/llm.py), [`backend/app/agents/chat.py`](backend/app/agents/chat.py)
 
 ### 17. Skill packs
