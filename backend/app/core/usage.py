@@ -45,6 +45,30 @@ class Prices:
         ) / 1_000_000
 
 
+# List prices (USD per million tokens; 5-minute cache writes = 1.25x input, reads per model).
+# Haiku 5.5's rate is for prompts up to 100K tokens - every prompt here is far below that.
+MODEL_PRICES: dict[str, Prices] = {
+    "claude-opus-5-5": Prices(4.00, 20.00, 0.20, 5.00),
+    "claude-sonnet-5-5": Prices(2.00, 10.00, 0.10, 2.50),
+    "claude-haiku-5-5": Prices(0.10, 0.50, 0.01, 0.125),
+}
+_warned: set[str] = set()
+
+
+def prices_for(model: str | None, default: Prices) -> Prices:
+    """Prices for `model` (an id like "claude-haiku-5-5", optionally with a date suffix).
+    Unknown models fall back to `default` with a one-time warning, so a new model id shows
+    up as an estimate rather than as zero cost."""
+    if model:
+        for prefix, p in MODEL_PRICES.items():
+            if model.startswith(prefix):
+                return p
+        if model not in _warned:
+            _warned.add(model)
+            log.warning("no list price for model %s; estimating at the default rates", model)
+    return default
+
+
 def total_tokens(u: Usage) -> int:
     return (
         u.input_tokens + u.output_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens
@@ -57,12 +81,19 @@ class TokenMeter:
     def __init__(
         self, budget: int | None = None, prices: Prices | None = None, label: str = "run"
     ) -> None:
+        """prices: force one price list for every call (otherwise each call is priced at
+        its own model's list price, falling back to Opus rates when the model is unknown)."""
         self.budget = budget
+        self.fixed_prices = prices
         self.prices = prices or Prices()
         self.label = label
         self._lock = threading.Lock()
         self._total = Usage()
+        self._usd = 0.0
         self._by_task: dict[str, Usage] = {}
+        self._usd_by_task: dict[str, float] = {}
+        self._by_model: dict[str, Usage] = {}
+        self._usd_by_model: dict[str, float] = {}
         self.blocked_calls = 0  # calls refused because the budget was spent
 
     # ---------------------------------------------------------------- called by the LLM client
@@ -75,15 +106,23 @@ class TokenMeter:
                     f"used) - refusing '{task}' call"
                 )
 
-    def record(self, task: str, usage: Usage) -> None:
+    def record(self, task: str, usage: Usage, model: str | None = None) -> None:
+        price = self.fixed_prices or prices_for(model, self.prices)
+        usd = price.cost(usage)
+        name = model or "unknown"
         with self._lock:
             self._total.add(usage)
+            self._usd += usd
             self._by_task.setdefault(task, Usage()).add(usage)
+            self._usd_by_task[task] = self._usd_by_task.get(task, 0.0) + usd
+            self._by_model.setdefault(name, Usage()).add(usage)
+            self._usd_by_model[name] = self._usd_by_model.get(name, 0.0) + usd
             spent = total_tokens(self._total)
         log.info(
-            "tokens %s task=%s +%s total=%s%s",
+            "tokens %s task=%s model=%s +%s total=%s%s",
             self.label,
             task,
+            name,
             total_tokens(usage),
             f"{spent:,}",
             f"/{self.budget:,}" if self.budget else "",
@@ -96,26 +135,39 @@ class TokenMeter:
             return Usage().add(self._total)
 
     @property
+    def usd(self) -> float:
+        """Estimated USD so far, each call at its own model's list price."""
+        with self._lock:
+            return self._usd
+
+    @property
     def exceeded(self) -> bool:
         return self.blocked_calls > 0
 
     def snapshot(self) -> dict:
         with self._lock:
             total = Usage().add(self._total)
-            by_task = {k: Usage().add(v) for k, v in self._by_task.items()}
+            usd = self._usd
+            by_task = {k: (Usage().add(v), self._usd_by_task[k]) for k, v in self._by_task.items()}
+            by_model = {
+                k: (Usage().add(v), self._usd_by_model[k]) for k, v in self._by_model.items()
+            }
             blocked = self.blocked_calls
 
-        def row(u: Usage) -> dict:
-            return {**u.as_dict(), "tokens": total_tokens(u), "usd": round(self.prices.cost(u), 4)}
+        def row(u: Usage, cost: float) -> dict:
+            return {**u.as_dict(), "tokens": total_tokens(u), "usd": round(cost, 4)}
+
+        def rows(d: dict) -> dict:
+            ordered = sorted(d.items(), key=lambda kv: -total_tokens(kv[1][0]))
+            return {k: row(u, c) for k, (u, c) in ordered}
 
         return {
             "budget": self.budget,
             "budget_reached": blocked > 0,
             "blocked_calls": blocked,
-            "total": row(total),
-            "by_task": {
-                k: row(v) for k, v in sorted(by_task.items(), key=lambda kv: -total_tokens(kv[1]))
-            },
+            "total": row(total, usd),
+            "by_task": rows(by_task),
+            "by_model": rows(by_model),
         }
 
 

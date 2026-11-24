@@ -100,6 +100,12 @@ def create_app(
             "status": "ok",
             "database": svc.store.ping(),
             "llm_provider": settings.llm_provider,
+            "models": {
+                "answers": settings.anthropic_model,
+                "helpers": settings.anthropic_helper_model,
+                "verifier_judges": settings.anthropic_strong_model,
+                "overrides": settings.anthropic_task_models,
+            },
             "embeddings_provider": settings.embeddings_provider,
             "retrieval_mode": settings.retrieval_mode,
             "reranker": svc.pipeline.reranker.name,

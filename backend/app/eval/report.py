@@ -206,5 +206,9 @@ def _token_section(tokens: dict) -> list[str]:
     out += ["", "| Task | Calls | Tokens | Est. USD |", "|---|---|---|---|"]
     for task, u in (tokens.get("by_task") or {}).items():
         out.append(f"| {task} | {u['calls']} | {u['tokens']:,} | {u['usd']:.2f} |")
+    if tokens.get("by_model"):
+        out += ["", "| Model | Calls | Tokens | Est. USD |", "|---|---|---|---|"]
+        for model, u in tokens["by_model"].items():
+            out.append(f"| {model} | {u['calls']} | {u['tokens']:,} | {u['usd']:.2f} |")
     out.append("")
     return out
