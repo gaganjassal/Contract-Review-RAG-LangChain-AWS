@@ -239,7 +239,7 @@ class AnthropicLLM:
                 model=model,
                 max_tokens=self.s.anthropic_max_tokens,
                 system=system,
-                messages=convo,
+                messages=with_history_marker(convo),
                 tools=tools,
                 context_management={"edits": edits},
                 output_config={"effort": self.s.anthropic_effort},
@@ -296,6 +296,32 @@ class AnthropicLLM:
             convo.append(tool_msg)
             new_messages.append(tool_msg)
         raise RuntimeError("chat turn exceeded 12 tool iterations")
+
+
+def with_history_marker(messages: list[dict]) -> list[dict]:
+    """A copy of `messages` with a cache breakpoint on the last content block.
+
+    The system prompt has its own breakpoint (rules + playbook). This second one moves to the
+    newest block on every request, so each request *reads* the whole earlier conversation
+    from the cache and *writes* only what was added since the previous request:
+
+        request N:    [system]* [turn 1 .. turn N-1]  [new user msg]*      * = breakpoint
+        request N+1:  [system]* [turn 1 .. new user msg][reply][next msg]*
+                                └──── read from cache ───┘ └─ written ─┘
+
+    Only the copy sent to the API is changed; the stored history stays byte-for-byte as it was.
+    String contents are sent as one text block every time, so the bytes of earlier turns are
+    identical from one request to the next (a prefix that changes shape would never match).
+    """
+    out = []
+    for m in messages:
+        content = m["content"]
+        if isinstance(content, str):
+            content = [{"type": "text", "text": content}]
+        out.append({**m, "content": [dict(b) for b in content]})
+    if out and out[-1]["content"]:
+        out[-1]["content"][-1]["cache_control"] = {"type": "ephemeral"}
+    return out
 
 
 def _fallback_params(model: str) -> dict:
