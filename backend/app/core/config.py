@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     anthropic_helper_effort: Effort = "low"  # rewrites, query generation, claim checks
     anthropic_max_tokens: int = 16000
     playbook_path: Path = REPO_ROOT / "data" / "playbook.md"
+    golden_path: Path = REPO_ROOT / "data" / "eval" / "golden.json"
+    # Hard cap on Claude tokens (input + output + cache) per evaluation run; 0 = no cap.
+    eval_max_tokens: int = 2_000_000
 
     # --- Embeddings ---------------------------------------------------------------------------
     embeddings_provider: Literal["openai", "hashing"] = "openai"
@@ -55,6 +58,24 @@ class Settings(BaseSettings):
     min_relevance: float = 0.25
     chunk_size: int = 900
     chunk_overlap: int = 120
+
+    # --- Privacy ------------------------------------------------------------------------------
+    pii_redaction: bool = True  # names, emails, phones -> tokens before any LLM call
+    # HMAC key for PII tokens, so a token can't be reversed by guessing names. Set a real secret
+    # outside local development (Phase 4: AWS Secrets Manager).
+    pii_token_secret: SecretStr = SecretStr("local-dev-only-change-me")
+    spacy_model: str = "en_core_web_sm"
+
+    # --- Observability ------------------------------------------------------------------------
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr | None = None
+    langsmith_project: str = "contractreview"
+    # Agent address: when both are set, traces go to the agent's environment project
+    # (e.g. contractreview-local / -staging / -production) instead of LANGSMITH_PROJECT.
+    langsmith_agent_id: str | None = None
+    langsmith_agent_environment: str | None = None  # local | development | staging | production
+    langsmith_endpoint: str | None = None  # e.g. the EU region endpoint
+    release: str = "dev"  # set to the git SHA in CI / deployments; tagged on every trace
 
     # --- Answer quality -----------------------------------------------------------------------
     verify_answers: bool = True  # Chain-of-Verification after the draft

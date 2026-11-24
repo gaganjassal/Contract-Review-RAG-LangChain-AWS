@@ -1,18 +1,18 @@
 # ContractReview — Contract Analysis & Legal Research Workbench
 
-> **Stack:** Python 3.12 · FastAPI · LangChain LCEL · Anthropic Claude · PostgreSQL + pgvector · BM25 · cross-encoder reranking · Docker · (Phase 3) React + Vite + TS · (Phase 4) Terraform on AWS
+> **Stack:** Python 3.12 · FastAPI · LangChain LCEL · Anthropic Claude · PostgreSQL + pgvector · BM25 · cross-encoder reranking · Presidio · LangSmith · React + Vite + TypeScript · Docker · (Phase 4) Terraform on AWS
 
 A legal team holds hundreds of contracts and amendments. Answering *"what's our indemnity cap with vendor X, and how does it compare to vendor Y?"* means hours of reading, and the answer has to **cite the exact clause**. When an amendment changes a clause, **only that clause** may change, and the old wording must stay on record.
 
-ContractReview ingests contracts into a **versioned clause store**, finds the right clauses with **hybrid search and reranking**, answers with **`[doc N]` citations** that are **fact-checked before you see them**, and holds **multi-turn conversations per legal matter** that remember what you told it, even in a new session.
+ContractReview ingests contracts into a **versioned clause store**, finds the right clauses with **hybrid search and reranking**, answers with **`[doc N]` citations** that are **fact-checked before you see them**, and holds **multi-turn conversations per legal matter** that remember what you told it, even in a new session. Click any citation and the **original PDF opens with the clause highlighted**. No personal name ever reaches the model provider, and an **evaluation suite** measures what every retrieval stage is worth.
 
 ## Status
 
 | Phase | Scope | State |
 |---|---|---|
 | 1. Foundation, ingestion & cited RAG | Loaders, clause-aware chunking, versioned pgvector store, LCEL `/ask` with citations + refusal guard | ✅ merged |
-| **2. Advanced retrieval & context engineering** | Hybrid BM25 + vector, cross-encoder rerank, parent clauses, multi-query, decomposition, CoVe, conversational RAG, prompt caching, Memory Tool, context management, skill packs | ✅ this PR |
-| 3. Web frontend, PII safety & RAG eval | React UI, Presidio, LangSmith, recall@k / MRR / nDCG dashboard | planned |
+| 2. Advanced retrieval & context engineering | Hybrid BM25 + vector, cross-encoder rerank, parent clauses, multi-query, decomposition, CoVe, conversational RAG, prompt caching, Memory Tool, context management, skill packs | ✅ merged |
+| **3. Web frontend, PII safety & RAG eval** | React app (library, PDF viewer with clause highlight, streaming chat, compare, eval dashboard), Presidio PII redaction with a token vault, LangSmith tracing with release tags, golden-set RAG evaluation, skill A/B | ✅ this PR |
 | 4. AWS full deployment | Terraform: VPC, ECS Fargate, RDS pgvector, S3, CloudFront, Bedrock | planned |
 
 ---
@@ -20,13 +20,18 @@ ContractReview ingests contracts into a **versioned clause store**, finds the ri
 ## Architecture
 
 ```
+   React app (Vite + TS)  ──/api──►  FastAPI          (nginx in Docker, Vite proxy in dev)
+   library · PDF viewer · chat (SSE) · compare · eval dashboard
+
                          POST /documents (.md / .pdf / .docx)
                                       │
             loaders → clause split → versioned IDs → embed (contextual header + chunk)
                                       ▼
             PostgreSQL + pgvector: contracts · contract_versions · chunks[is_current]
-                                      │         chat_sessions · chat_messages · memory_files
+                                      │  document_files · chat_* · memory_files
+                                      │  pii_tokens (vault) · eval_runs
    POST /ask · /compare · /chat       │
+        │   every LLM call: names/emails/phones → [PERSON_3F2A1C] tokens, restored in answers
         │                             │
         ├─ follow-up? ── rewrite to a standalone question (trimmed history)       chat only
         ├─ comparison? ─ decompose into one sub-question per (party, topic)
@@ -37,13 +42,15 @@ ContractReview ingests contracts into a **versioned clause store**, finds the ri
         │                chat: streams tokens, reads/writes matter memory (Memory Tool),
         │                      server-side clearing + compaction of long histories
         └─ verify ────── CoVe: extract claims → check each against its excerpt → revise
+
+   LangSmith (optional): one trace per request, release-tagged, inputs/outputs PII-scrubbed
 ```
 
 ---
 
 ## Concepts, explained
 
-Each section follows **concept → why it matters → where it is in the code**. Sections 1–7 are the Phase 1 foundation; 8–17 are Phase 2.
+Each section follows **concept → why it matters → where it is in the code**. Sections 1–7 are the Phase 1 foundation, 8–17 are Phase 2, and 18–23 are Phase 3.
 
 ### 1. One loader output for every file type
 - **Concept.** PDF, DOCX and Markdown are all converted to the same Markdown shape (`# Title`, `## 7. Clause`). In a PDF, numbered clause lines are detected with a regex. In a DOCX, Word heading styles are used.
@@ -177,6 +184,81 @@ An honest note: on questions phrased in normal language (e.g. *"What does the SC
 - **Why it matters.** Loading every rule set into every prompt wastes tokens and distracts the model with irrelevant rules (*"flag any non-compete"* while reading an NDA). The pack goes in the **user** message, so it never breaks the cached system prefix.
 - **Code.** [`backend/app/agents/skills.py`](backend/app/agents/skills.py)
 
+### 18. PII redaction before every LLM call
+- **Concept.** Before any text leaves for the model provider, Microsoft Presidio finds **personal** data (names, emails, phone numbers) and replaces each value with a token such as `[PERSON_9C41B2]`. The real value goes into a vault table in our own database. When the answer comes back, tokens are swapped back for the user. Company names stay readable: they aren't personal data, and the model needs them to answer.
+- **Why it matters.** Contracts name signatories and employees. The legal team may see them; a third-party model provider shouldn't.
+- **Analogy.** A cloakroom ticket. You hand over your coat (the name) and get a numbered ticket (the token); only the cloakroom (our database) can turn the ticket back into the coat.
+- **Design details.**
+  - **Deterministic tokens** (an HMAC of the value): the same person gets the same token in every request. Chat history, the model's memory files and follow-up questions stay consistent, and none of them ever hold a real name.
+  - **Three recognizers, most specific first:** signature lines ("Signed for X: *name*"), a known-people list built from the library (employees and every signatory), and spaCy's named-entity model for everyone else.
+  - **Measured false positives, then fixed:** spaCy's small model tagged "Deliverables", "Appendix A." and "Financial Controller" as people, and once swallowed a whole "Document Type:" line. Its guesses are now cut at line breaks and accepted only when shaped like a 2–4 word name. On the whole library it now replaces exactly the 23 real people and nothing else.
+  - **Streaming:** a token can be split across two streamed chunks (`[PERSON_9C` + `41B2]`); a small buffer holds the text back until it can restore it.
+- **Code.** [`backend/app/services/pii.py`](backend/app/services/pii.py), `RedactingLLM` in [`llm.py`](backend/app/core/llm.py)
+
+### 19. LangSmith tracing that fails loudly
+- **Concept.** With `LANGSMITH_TRACING=true`, every request becomes one trace with spans for ingestion, retrieval, each Claude call, verification and chat turns. Every span is tagged `release:<RELEASE>`.
+- **Why it matters.**
+  - **Fail loudly:** the classic failure is a typo'd key that silently records nothing for weeks. Here the app runs an authenticated check at startup and **refuses to start** if the key is missing or rejected.
+  - **Release tags:** a quality drop can be traced to the deploy that caused it.
+  - **Privacy:** trace inputs and outputs pass through the same PII redactor; a tracing vendor is a third party too.
+- **Two traps found by testing against the real service.**
+
+  | Trap | What happened | Fix |
+  |---|---|---|
+  | Tracing "on" but nothing recorded | Settings are read from `.env`, not the process environment, so the SDK's own `LANGSMITH_TRACING` check saw nothing and dropped every span, even after the startup auth check passed | `@traced` passes `enabled=True` explicitly |
+  | Names leaking through LangChain spans | LCEL's own `RunnableSequence` / `RunnableAssign` spans nest under our traces but skip the decorator's scrubber; in a live check, 17 of 23 spans carried a person's name | the scrubber is also the client's `hide_inputs` / `hide_outputs`, so every span is redacted |
+
+  Unit tests pin both fixes. A live check (one contract, one question) found 23 spans, release-tagged, with no names in any of them.
+- **Destination.** `LANGSMITH_PROJECT`, or an agent address (`LANGSMITH_AGENT_ID` + `LANGSMITH_AGENT_ENVIRONMENT`) so local, staging and production land in separate projects. Half an address is a startup error.
+- **Code.** [`backend/app/core/tracing.py`](backend/app/core/tracing.py)
+
+### 20. Citations you can click: original files and clause history
+- **Concept.** Every upload's original file is stored per version, and `/documents/{id}/clauses` returns each clause's current text plus every earlier version. In the UI, clicking a citation opens the contract at that clause. A PDF is rendered with the clause's lines highlighted; other formats show the clause text with its earlier wording one click away.
+- **Why it matters.** A lawyer won't trust a summary; they check the source. This makes checking a single click.
+- **Code.** `save_file`, `clause_history` in [`store.py`](backend/app/services/store.py); [`frontend/src/pages/Viewer.tsx`](frontend/src/pages/Viewer.tsx), [`PdfView.tsx`](frontend/src/components/PdfView.tsx)
+
+### 21. RAG evaluation: a golden set and hand-written metrics
+- **Concept.** 30 questions, each with the clauses that answer it and the facts a correct answer must contain, in five types: lookup, amended, identifier, paraphrase and comparison. The set is **built from the generator's own data**, so every expected value is correct by construction. Metrics are written out by hand so each formula is visible:
+
+| Metric | Question it answers |
+|---|---|
+| recall@k | Did we find what we needed? |
+| precision@k | How much of what we showed was useful? |
+| MRR | How far down is the first right clause? |
+| nDCG@k | Are the right clauses near the top, not just present? (checked against scikit-learn) |
+
+- **Results** (real embeddings and reranker, full table in [`docs/eval-results.md`](docs/eval-results.md)):
+
+| Pipeline | recall@1 | recall@5 | MRR | nDCG@5 | paraphrase recall@5 |
+|---|---|---|---|---|---|
+| vector only | 65% | 87% | 0.76 | 0.78 | 83% |
+| hybrid (+ BM25) | 58% | 85% | 0.72 | 0.74 | 50% |
+| **hybrid + rerank** | **85%** | **100%** | **0.93** | **0.94** | **100%** |
+
+- **What this shows, honestly:** adding BM25 on its own made results slightly **worse**. Questions phrased in everyday language share few words with the clause, and keyword search pulls in clauses that merely share common words. **The reranker is what makes hybrid search pay off**: it scores the right clause first for 85% of questions, up from 65%.
+- **What the eval caught and changed:**
+  - Comparison questions like *"Which NDA lasts longer, Skylark's or Copperline's?"* weren't recognised as comparisons. The detector now handles "which … or …" and comparatives.
+  - The decomposer produced the vendor "Redmaple", which matched nothing for "Red Maple Facilities Corp.", so that party's search came back empty. Vendor filters now ignore spaces and punctuation; an empty filtered search falls back to unfiltered; and each party's results are interleaved so both appear near the top.
+- **Answer quality and the skill A/B** (accuracy, faithfulness from CoVe, an LLM-judged relevancy score, routed skill pack vs generic prompt, and one meta-prompt optimisation round on the weakest pack) were measured live: **97% accuracy** (29/30; the miss is one everyday-language question the model declined to answer), **99% faithfulness**, relevancy 3.97/5. Skill packs beat the generic prompt for employment (+1.00) and MSA (+0.18) questions but not for NDAs (-0.33); one optimisation round lifted the NDA pack from 3.67 to 4.67 by cutting padding. A full run is 271 Claude calls, about 1.3M tokens (mostly cache reads), roughly USD 3.
+- **Token accounting and a hard cap.** Every Claude call in a run is counted (input, output, cache reads and writes) by stage and by task, with an estimated cost at list prices. Once the run's cap is reached (`--max-tokens` / `EVAL_MAX_TOKENS`, default 2M), no new call is sent: finished questions are kept and the report is marked partial.
+- **Code.** [`backend/app/eval/`](backend/app/eval), [`data/build_golden_set.py`](data/build_golden_set.py), `scripts/run_eval.py`
+
+### 22. Skill A/B and meta-prompt optimisation
+- **Concept.** Each golden question is answered twice, with the routed skill pack and with the generic pack, and graded by a reference-based LLM judge (1–5). The weakest pack then gets **one optimisation round**: an LLM rewrites its rules from the grader's feedback, and the pack's questions are re-answered and re-graded.
+- **Why it matters.** Skill packs cost prompt tokens; this measures whether they earn them. The optimised rules are recorded as a *proposal*, never applied automatically, so they don't overfit to 30 questions.
+- **Code.** `skills_eval` in [`runner.py`](backend/app/eval/runner.py)
+
+### 23. The web app
+| Screen | What it does |
+|---|---|
+| **Library** | Upload contracts or amendments (an amendment reports exactly which clauses it replaced), filter, delete |
+| **Viewer** | Original PDF with the cited clause highlighted, clause list, version timeline, earlier wording of amended clauses |
+| **Chat** | Streams tokens over SSE; shows the rewritten follow-up, chosen skill, memory writes and fact-check corrections; matter memory panel |
+| **Compare** | Pick two parties and a topic (or type a question); cited comparison table plus the cited clauses side by side |
+| **Evaluation** | Start runs (paid runs ask first, with a cost estimate), recall@k and per-type charts, answer-quality tiles, skill A/B |
+
+- **Code.** [`frontend/src`](frontend/src); citation rendering in [`CitedAnswer.tsx`](frontend/src/components/CitedAnswer.tsx)
+
 ---
 
 ## Run it locally
@@ -195,7 +277,7 @@ docker compose up -d --build
 .\.venv\Scripts\python backend\scripts\seed.py
 ```
 
-The API image bakes in the reranker model (no download at startup). It is ~2.4 GB, mostly CPU PyTorch; an ONNX reranker would make it much smaller, which Phase 4 can do. On WSL, keep a WSL terminal open: WSL shuts the distro (and Docker) down shortly after the last WSL session ends.
+Open the app at http://localhost:8080 (nginx serves the React build and forwards `/api` to the API). The API image bakes in the reranker model (no download at startup). It is ~2.4 GB, mostly CPU PyTorch; an ONNX reranker would make it much smaller, which Phase 4 can do. On WSL, keep a WSL terminal open: WSL shuts the distro (and Docker) down shortly after the last WSL session ends.
 
 ### Option B — no Docker (Windows-friendly)
 
@@ -224,6 +306,18 @@ cd backend; ..\.venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
 
 No API keys yet? Set `LLM_PROVIDER=fake`, `EMBEDDINGS_PROVIDER=hashing` and `RERANKER=none` to run fully offline (answers are canned, but ingestion, versioning, retrieval and citations are real).
+
+Then start the web app (Vite forwards `/api` to the API on port 8000; set `API_TARGET` to change that):
+
+```powershell
+cd frontend; npm install; npm run dev
+```
+
+Or skip all setup and try the UI offline: this starts a throwaway database with the corpus loaded and a scripted LLM, with no keys and no cost. Then run `npm run dev` with `API_TARGET=http://localhost:8765`.
+
+```powershell
+.\.venv\Scripts\python backend\scripts\e2e_server.py --port 8765 --seed
+```
 
 ### Try it
 
@@ -254,7 +348,9 @@ curl.exe -N -X POST http://localhost:8000/chat -H "Content-Type: application/jso
 | `POST /chat` | One chat turn as **Server-Sent Events**: `session`, `context`, `token`…, `memory`, `verified`, `done`. Send `matter_id` to start, `session_id` to continue |
 | `POST /sessions` · `GET /sessions/{id}` | Create a session · its turns and the matter's memory files |
 | `GET /matters/{matter_id}/memory` | What the model has remembered about a matter |
-| `GET /health` | Database, providers, retrieval mode, reranker, playbook loaded |
+| `GET /documents/{id}/clauses` · `GET /documents/{id}/file?version=n` | Clauses with every version's wording · the original uploaded file |
+| `POST /eval/run` · `GET /eval/runs` · `GET /eval/runs/{id}` | Start an evaluation in the background (`retrieval`, `generation`, `skills`, `full`) · past runs |
+| `GET /health` | Database, providers, retrieval mode, reranker, playbook, PII redaction, tracing |
 
 `/ask`, `/compare` and `/chat` accept per-request overrides: `mode` (`vector`/`hybrid`), `rerank`, `multi_query`, `parent`, `verify`, `k`, and filters `contract_id`, `vendor`, `doc_type`. Interactive docs: http://localhost:8000/docs
 
@@ -268,26 +364,40 @@ cd backend; ..\.venv\Scripts\python -m pytest -m "not live"
 cd backend; ..\.venv\Scripts\python -m pytest -m live
 ```
 
+```powershell
+cd frontend; npm test
+```
+
+```powershell
+cd frontend; npx playwright test
+```
+
 | Suite | What it proves | Needs |
 |---|---|---|
-| unit (62) | chunk IDs, splits, amendments, citations · RRF order and weights, BM25 on acronyms and headers, clause merging · decomposition, multi-query, follow-up rewrite skips the LLM without history and trims long history · 12 skill-router fixtures · CoVe drops an injected false claim, keeps supported answers, judges uncited inferences | nothing |
-| `db` (34) | versioned CRUD · hybrid finds the escrow clause, filters on both retrievers, rerank reorders, parent expansion, BM25 index rebuilds after an amendment · Memory Tool commands, path safety, matter isolation · `/chat` SSE order, follow-up history, memory across sessions, `/compare` cites both parties | pgserver or `TEST_DATABASE_URL` |
-| `live` (10) | Phase 1 smoke (3 questions, valid citations) · identifiers missed by vector-only, found by hybrid, ranked #1 with rerank (×3) · follow-up resolves to the same contract · second call reads the prompt cache · memory written and recalled in a new session · `/compare` cites both parties with the amended cap, verified | OpenAI + Anthropic keys (≈ USD 0.30) |
+| unit (98) | chunk IDs, splits, amendments, citations · RRF, BM25, clause merging · decomposition (incl. "which … or …"), multi-query, follow-up rewrite · 12 skill-router fixtures · CoVe · PII recognizers, token determinism, no false positives on contract words, streaming restore, redacting wrapper · tracing fails loudly and scrubs payloads · metrics with nDCG cross-checked against scikit-learn | nothing |
+| `db` (50) | versioned CRUD · hybrid retrieval, filters (vendor spelling-insensitive), rerank, parents, BM25 rebuild · Memory Tool · `/chat`, `/compare` · **no signatory name reaches the LLM or the stored history** · original files and clause history · eval runs through the API, one at a time; skill A/B and optimisation round | pgserver or `TEST_DATABASE_URL` |
+| `live` (13) | Phase 1 smoke · identifiers · follow-ups · prompt cache · memory across sessions · `/compare` · eval gate: **hybrid + rerank beats vector-only on recall@5**, identifiers ranked first, decomposition completes comparisons | OpenAI + Anthropic keys |
+| Vitest (8) | citation markers become clickable chips (single, grouped, invalid, memory), Markdown tables keep their chips, SSE parsing across chunk boundaries | nothing |
+| Playwright (1) | upload a PDF → ask in chat → click the citation → the original PDF opens with the clause highlighted | runs its own offline backend |
 
-CI (GitHub Actions) runs gitleaks, ruff and `pytest -m "not live"` against a pgvector service container. Tests never touch `DATABASE_URL`, so your dev data is safe.
+CI (GitHub Actions) runs gitleaks; backend lint and tests against a pgvector service container; frontend type-check, Vitest and build; and the Playwright smoke test. Tests never touch `DATABASE_URL`, so your dev data is safe.
 
 ## Synthetic data
 
-`python data/generate_contracts.py` regenerates, byte for byte, 40 contracts — NDA / MSA / SOW for 10 fictional vendors plus 10 employment agreements — as `.md`, `.docx` and `.pdf`, 8 clause-level amendments, and a ~6K-token negotiation playbook. Three MSAs carry a Source Code Escrow clause with a deposit reference (the identifier benchmark above). All companies and people are fictional.
+`python data/generate_contracts.py` regenerates, byte for byte, 40 contracts — NDA / MSA / SOW for 10 fictional vendors plus 10 employment agreements — as `.md`, `.docx` and `.pdf`, 8 clause-level amendments, and a ~6K-token negotiation playbook. Three MSAs carry a Source Code Escrow clause with a deposit reference (the identifier benchmark above), and every contract has signature lines (the PII tests). `python data/build_golden_set.py` derives the 30-question evaluation set from the same data. All companies and people are fictional.
 
 ## Repository layout
 
 ```
 backend/app/agents/     rag_chain · chat · query (multi-query, decomposition, rewrite) · verification · skills · prompts
-backend/app/services/   loaders · chunking · store · retrieval (BM25, RRF, rerank, parents) · conversations · memory
-backend/app/core/       config · llm (Anthropic SDK, FakeLLM) · embeddings · text
-backend/app/api/        documents · ask (/ask, /compare) · chat (/chat, /sessions, memory)
-backend/scripts/        seed · demo_matter (10-turn demo) · retrieval_benchmark
-backend/tests/          unit · db · live
-data/                   generator + generated contracts, amendments, playbook
+backend/app/services/   loaders · chunking · store · retrieval (BM25, RRF, rerank, parents) · conversations · memory · pii
+backend/app/core/       config · llm (Anthropic SDK, FakeLLM, RedactingLLM) · embeddings · text · tracing
+backend/app/api/        documents · ask (/ask, /compare) · chat (/chat, /sessions, memory) · eval
+backend/app/eval/       metrics · runner (retrieval, answers, skill A/B) · report · store
+backend/scripts/        seed · demo_matter · retrieval_benchmark · run_eval · e2e_server
+backend/tests/          unit · db · live · eval
+frontend/src/           pages (Library, Viewer, Chat, Compare, Eval) · components (CitedAnswer, PdfView) · api
+frontend/e2e/           Playwright smoke test
+data/                   generators + generated contracts, amendments, playbook, eval/golden.json
+docs/                   eval-results.md (+ .json)
 ```

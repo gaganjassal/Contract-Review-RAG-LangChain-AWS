@@ -13,7 +13,12 @@ def test_comparison_questions_are_detected():
     assert is_comparison("Compare the indemnity caps of Northwind and Skylark")
     assert is_comparison("How does Skylark's termination notice differ from Ironbridge's?")
     assert is_comparison("Northwind vs Tidewater on data breach notice")
+    # Found by the live eval: a choice between two named options, with no "compare" word.
+    assert is_comparison("Which NDA lasts longer, Skylark's or Copperline's?")
+    assert is_comparison("Is the Lumen cap higher or lower than Redmaple's?")
     assert not is_comparison("What is the indemnity cap in the Northwind MSA?")
+    assert not is_comparison("Which contract has escrow deposit reference 3165?")
+    assert not is_comparison("Can we terminate for convenience, or only for breach?")
 
 
 def test_decomposition_produces_one_sub_question_per_party_and_topic():

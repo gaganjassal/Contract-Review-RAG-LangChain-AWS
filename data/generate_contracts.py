@@ -69,12 +69,41 @@ class Contract:
     clauses: list[tuple[str, str]] = field(default_factory=list)  # (heading, body)
 
     def header_lines(self) -> list[str]:
+        corvane_name, corvane_title = _pick(CORVANE_SIGNERS, self.contract_id)
+        if self.doc_type == "EMPLOYMENT":
+            counter = f"Signed by the Employee: {self.vendor}"
+        else:
+            first = _pick(SIGNER_FIRST, self.contract_id + "f")
+            last = _pick(SIGNER_LAST, self.contract_id + "l")
+            title = _pick(SIGNER_TITLES, self.contract_id + "t")
+            counter = f"Signed for {self.vendor}: {first} {last}, {title}"
         return [
             f"Contract ID: {self.contract_id}",
             f"Vendor: {self.vendor}",
             f"Document Type: {self.doc_type}",
             f"Effective Date: {self.effective}",
+            f"Signed for {CLIENT}: {corvane_name}, {corvane_title}",
+            counter,
         ]
+
+
+# Signatories (fictional). Chosen by hashing the contract ID - not with the seeded rng - so adding
+# them did not shift any other generated value.
+CORVANE_SIGNERS = [
+    ("Helena Brandt", "General Counsel"),
+    ("Omar Siddiqui", "Chief Procurement Officer"),
+    ("Julia Ferreira", "VP Operations"),
+]
+SIGNER_FIRST = ["Nadia", "Victor", "Ingrid", "Kwame", "Mei", "Rafael", "Olga", "Tariq", "Lena",
+                "Samuel"]
+SIGNER_LAST = ["Okonkwo", "Haldane", "Petrov", "Castellano", "Whitfield", "Nakamura", "Duval",
+               "Brennan", "Aziz", "Sorensen"]
+SIGNER_TITLES = ["Managing Director", "Chief Executive Officer", "Head of Legal",
+                 "VP Commercial", "Director of Operations"]
+
+
+def _pick(options: list, key: str):
+    return options[sum(map(ord, key)) * 31 % len(options)]
 
 
 def money(n: int) -> str:

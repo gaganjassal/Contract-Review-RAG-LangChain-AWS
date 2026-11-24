@@ -4,6 +4,8 @@ Contract ID: SOW-ORCHARD-001
 Vendor: Orchard Lane Consulting LLP
 Document Type: SOW
 Effective Date: 2025-06-20
+Signed for Corvane Industries Inc.: Helena Brandt, General Counsel
+Signed for Orchard Lane Consulting LLP: Victor Brennan, Managing Director
 
 ## 1. Scope
 

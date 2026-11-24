@@ -18,6 +18,7 @@ from langchain_core.documents import Document
 
 from app.agents.prompts import format_context
 from app.core.llm import AnswerLLM, Usage
+from app.core.tracing import traced
 
 EXTRACT_SCHEMA = {
     "type": "object",
@@ -111,6 +112,7 @@ class VerificationReport:
         }
 
 
+@traced("verify_answer")
 def verify_answer(llm: AnswerLLM, answer: str, docs: list[Document]) -> VerificationReport:
     if not docs or "[doc" not in answer:
         return VerificationReport(checked=False, answer=answer)

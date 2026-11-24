@@ -4,6 +4,8 @@ Contract ID: SOW-SKYLARK-001
 Vendor: Skylark Cloud Services Inc.
 Document Type: SOW
 Effective Date: 2025-10-24
+Signed for Corvane Industries Inc.: Helena Brandt, General Counsel
+Signed for Skylark Cloud Services Inc.: Victor Brennan, Managing Director
 
 ## 1. Scope
 

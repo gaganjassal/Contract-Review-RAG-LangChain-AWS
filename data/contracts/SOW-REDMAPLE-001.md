@@ -4,6 +4,8 @@ Contract ID: SOW-REDMAPLE-001
 Vendor: Red Maple Facilities Corp.
 Document Type: SOW
 Effective Date: 2025-07-10
+Signed for Corvane Industries Inc.: Julia Ferreira, VP Operations
+Signed for Red Maple Facilities Corp.: Ingrid Aziz, Chief Executive Officer
 
 ## 1. Scope
 

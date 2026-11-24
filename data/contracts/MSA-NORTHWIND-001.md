@@ -4,6 +4,8 @@ Contract ID: MSA-NORTHWIND-001
 Vendor: Northwind Analytics Ltd.
 Document Type: MSA
 Effective Date: 2025-09-17
+Signed for Corvane Industries Inc.: Helena Brandt, General Counsel
+Signed for Northwind Analytics Ltd.: Kwame Sorensen, Head of Legal
 
 ## 1. Definitions
 

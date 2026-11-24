@@ -4,6 +4,8 @@ Contract ID: SOW-COPPERLINE-001
 Vendor: Copperline Hardware Supply Inc.
 Document Type: SOW
 Effective Date: 2025-06-21
+Signed for Corvane Industries Inc.: Omar Siddiqui, Chief Procurement Officer
+Signed for Copperline Hardware Supply Inc.: Samuel Nakamura, VP Commercial
 
 ## 1. Scope
 

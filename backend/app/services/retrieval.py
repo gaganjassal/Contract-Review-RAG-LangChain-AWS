@@ -41,6 +41,7 @@ from rank_bm25 import BM25Okapi
 
 from app.core.config import Settings
 from app.core.text import tokenize
+from app.core.tracing import traced
 from app.services.chunking import Chunk, embedding_text
 from app.services.store import ClauseStore
 
@@ -238,6 +239,7 @@ class RetrievalPipeline:
         self.query_generator = query_generator
         self.bm25 = BM25Cache(store)
 
+    @traced("retrieve", run_type="retriever")
     def retrieve(self, question: str, opts: RetrievalOptions) -> RetrievalResult:
         queries = [question]
         if opts.multi_query and self.query_generator is not None:

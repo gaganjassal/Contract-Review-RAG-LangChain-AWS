@@ -4,6 +4,8 @@ Contract ID: SOW-LUMEN-001
 Vendor: Lumen Grove Marketing Co.
 Document Type: SOW
 Effective Date: 2025-04-08
+Signed for Corvane Industries Inc.: Julia Ferreira, VP Operations
+Signed for Lumen Grove Marketing Co.: Victor Brennan, Managing Director
 
 ## 1. Scope
 

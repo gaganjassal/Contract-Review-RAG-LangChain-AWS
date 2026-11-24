@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from pydantic import BaseModel
 
 from app.api.deps import Services, get_services
@@ -64,6 +64,28 @@ def get_document(contract_id: str, svc: Services = Depends(get_services)) -> dic
         "versions": svc.store.list_versions(contract_id),
         "chunks": svc.store.all_chunks(contract_id),
     }
+
+
+@router.get("/{contract_id}/clauses")
+def get_clauses(contract_id: str, svc: Services = Depends(get_services)) -> dict:
+    """Clauses in document order: current text plus every earlier version (for the viewer)."""
+    contract = svc.store.get_contract(contract_id)
+    if contract is None:
+        raise HTTPException(404, f"Unknown contract {contract_id}")
+    return {"contract": contract, "clauses": svc.store.clause_history(contract_id)}
+
+
+@router.get("/{contract_id}/file")
+def get_file(contract_id: str, version: int = 1, svc: Services = Depends(get_services)) -> Response:
+    """The original uploaded file of a version (v1 = the contract, v2+ = each amendment)."""
+    f = svc.store.get_file(contract_id, version)
+    if f is None:
+        raise HTTPException(404, f"No stored file for {contract_id} v{version}")
+    return Response(
+        content=bytes(f["data"]),
+        media_type=f["content_type"],
+        headers={"Content-Disposition": f'inline; filename="{f["filename"]}"'},
+    )
 
 
 @router.delete("/{contract_id}")

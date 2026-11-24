@@ -57,6 +57,17 @@ def test_filters_apply_to_both_retrievers(corpus, store, embeddings, database_ur
     assert {d.metadata["vendor"] for d in result.docs} == {"Northwind Analytics Ltd."}
 
 
+@pytest.mark.parametrize("spelling", ["Red Maple", "Redmaple", "red-maple", "REDMAPLE"])
+def test_vendor_filter_ignores_spaces_and_punctuation(
+    corpus, store, embeddings, database_url, spelling
+):
+    result = _pipeline(store, embeddings, database_url).retrieve(
+        "indemnification cap",
+        RetrievalOptions(mode="hybrid", rerank=False, k=3, filters=Filters(vendor=spelling)),
+    )
+    assert result.docs and {d.metadata["contract_id"] for d in result.docs} == {"MSA-REDMAPLE-001"}
+
+
 def test_reranker_reorders_the_shortlist(corpus, store, embeddings, database_url):
     base = RetrievalOptions(mode="hybrid", k=3, parent=False)
     plain = _pipeline(store, embeddings, database_url).retrieve(

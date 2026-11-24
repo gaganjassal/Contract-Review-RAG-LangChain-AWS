@@ -4,6 +4,8 @@ Contract ID: MSA-SKYLARK-001
 Vendor: Skylark Cloud Services Inc.
 Document Type: MSA
 Effective Date: 2025-08-01
+Signed for Corvane Industries Inc.: Helena Brandt, General Counsel
+Signed for Skylark Cloud Services Inc.: Tariq Castellano, Chief Executive Officer
 
 ## 1. Definitions
 

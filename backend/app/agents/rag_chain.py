@@ -17,6 +17,7 @@ Hallucination guards (in order):
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import replace
 from operator import itemgetter
@@ -27,9 +28,10 @@ from langchain_core.runnables import Runnable, RunnableLambda, RunnableParallel,
 
 from app.agents.prompts import build_user
 from app.agents.query import decompose, is_comparison
-from app.agents.skills import route_skill
+from app.agents.skills import Skill, SkillChoice, route_skill
 from app.agents.verification import VerificationReport, verify_answer
 from app.core.llm import AnswerLLM, LLMReply, System, Usage
+from app.core.usage import TokenBudgetExceeded
 from app.services.citations import (
     REFUSAL_MESSAGE,
     REFUSAL_SENTINEL,
@@ -39,6 +41,7 @@ from app.services.citations import (
 from app.services.retrieval import RetrievalOptions, RetrievalPipeline
 
 Fetcher = Callable[[str], dict]
+log = logging.getLogger(__name__)
 
 COMPARISON_NOTE = (
     "This is a comparison question. It was split into these sub-questions to find the "
@@ -63,12 +66,17 @@ def pipeline_fetcher(
     def fetch(question: str) -> dict:
         wants = decomposition == "always" or (decomposition == "auto" and is_comparison(question))
         if wants:
-            subs = decompose(llm, question)
+            try:
+                subs = decompose(llm, question)
+            except TokenBudgetExceeded:
+                raise  # the run is out of budget - stop, don't silently degrade
+            except Exception:  # a failed helper call must not fail the question
+                log.warning("decomposition failed; using a single search", exc_info=True)
+                subs = []
             if len(subs) >= 2:
                 per_sub = max(2, min(opts.k, 4))
-                docs: list[Document] = []
-                seen: set[str] = set()
                 queries: list[str] = []
+                per_sub_docs: list[list[Document]] = []
                 for s in subs:
                     sub_opts = replace(
                         opts,
@@ -76,11 +84,22 @@ def pipeline_fetcher(
                         filters=replace(opts.filters, vendor=s.vendor or opts.filters.vendor),
                     )
                     result = pipeline.retrieve(s.question, sub_opts)
+                    if not result.docs and s.vendor:
+                        # The decomposer's vendor name matched nothing: search unfiltered.
+                        result = pipeline.retrieve(
+                            s.question, replace(sub_opts, filters=opts.filters)
+                        )
                     queries += result.queries
-                    for d in result.docs:
-                        if d.metadata["chunk_id"] not in seen:
-                            seen.add(d.metadata["chunk_id"])
-                            docs.append(d)
+                    per_sub_docs.append(result.docs)
+                # Interleave (1st of each sub-question, then 2nd, ...) so every party's best
+                # clause is near the top, instead of party A's whole list before party B's.
+                docs: list[Document] = []
+                seen: set[str] = set()
+                for rank in range(per_sub):
+                    for sub_docs in per_sub_docs:
+                        if rank < len(sub_docs) and sub_docs[rank].metadata["chunk_id"] not in seen:
+                            seen.add(sub_docs[rank].metadata["chunk_id"])
+                            docs.append(sub_docs[rank])
                 return {
                     "docs": docs[:12],
                     "queries": queries,
@@ -99,8 +118,11 @@ def build_rag_chain(
     system: System,
     verify: bool = True,
     doc_type: str | None = None,
+    skill_override: Skill | None = None,  # evaluation: force a pack (e.g. GENERAL for A/B)
 ) -> Runnable:
     def pick_skill(x: dict):
+        if skill_override is not None:
+            return SkillChoice(skill_override, "override")
         return route_skill(x["question"], llm, doc_type)
 
     def generate(x: dict) -> LLMReply:

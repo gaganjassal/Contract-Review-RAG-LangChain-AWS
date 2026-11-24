@@ -15,6 +15,7 @@ Tables
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -95,6 +96,14 @@ class ClauseStore:
                 );
                 CREATE INDEX IF NOT EXISTS chunks_current_idx
                     ON chunks (contract_id) WHERE is_current;
+                CREATE TABLE IF NOT EXISTS document_files (
+                    contract_id  TEXT NOT NULL REFERENCES contracts ON DELETE CASCADE,
+                    version      INT  NOT NULL,
+                    filename     TEXT NOT NULL,
+                    content_type TEXT NOT NULL,
+                    data         BYTEA NOT NULL,             -- Phase 4 moves these to S3
+                    PRIMARY KEY (contract_id, version)
+                );
                 CREATE TABLE IF NOT EXISTS store_meta (
                     key   TEXT PRIMARY KEY,
                     value BIGINT NOT NULL
@@ -214,6 +223,86 @@ class ClauseStore:
             )
             self._bump_corpus_version(conn)
 
+    def save_file(
+        self, contract_id: str, version: int, filename: str, content_type: str, data: bytes
+    ) -> None:
+        """Keep the original upload of each version, so the UI can show the real document."""
+        with self._conn() as conn:
+            conn.execute(
+                "INSERT INTO document_files (contract_id, version, filename, content_type, data) "
+                "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (contract_id, version) DO UPDATE SET "
+                "filename = EXCLUDED.filename, content_type = EXCLUDED.content_type, "
+                "data = EXCLUDED.data",
+                (contract_id, version, filename, content_type, data),
+            )
+
+    def get_file(self, contract_id: str, version: int) -> dict | None:
+        with self._conn() as conn:
+            return conn.execute(
+                "SELECT filename, content_type, data FROM document_files "
+                "WHERE contract_id = %s AND version = %s",
+                (contract_id, version),
+            ).fetchone()
+
+    def clause_history(self, contract_id: str) -> list[dict]:
+        """Every clause in document order, with the text of each version it has had."""
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT id, version, chunk_index, clause_key, clause_heading, content, is_current "
+                "FROM chunks WHERE contract_id = %s ORDER BY version, chunk_index",
+                (contract_id,),
+            ).fetchall()
+        clauses: dict[str, dict] = {}
+        for r in rows:
+            c = clauses.setdefault(
+                r["clause_key"],
+                {
+                    "clause_key": r["clause_key"],
+                    "clause_heading": r["clause_heading"],
+                    "order": r["chunk_index"],
+                    "versions": {},
+                },
+            )
+            v = c["versions"].setdefault(
+                r["version"],
+                {
+                    "version": r["version"],
+                    "pieces": [],
+                    "chunk_ids": [],
+                    "is_current": r["is_current"],
+                },
+            )
+            v["pieces"].append(r["content"])
+            v["chunk_ids"].append(r["id"])
+            if r["version"] == 1:
+                c["order"] = min(c["order"], r["chunk_index"])
+        from app.services.retrieval import _merge_overlapping
+
+        out = []
+        for c in sorted(clauses.values(), key=lambda c: c["order"]):
+            versions = []
+            for v in sorted(c["versions"].values(), key=lambda v: v["version"]):
+                versions.append(
+                    {
+                        "version": v["version"],
+                        "is_current": v["is_current"],
+                        "chunk_ids": v["chunk_ids"],
+                        "text": _merge_overlapping(v["pieces"]),
+                    }
+                )
+            current = next((v for v in versions if v["is_current"]), versions[-1])
+            out.append(
+                {
+                    "clause_key": c["clause_key"],
+                    "clause_heading": c["clause_heading"],
+                    "current_version": current["version"],
+                    "text": current["text"],
+                    "chunk_ids": current["chunk_ids"],
+                    "versions": versions,
+                }
+            )
+        return out
+
     def delete_contract(self, contract_id: str) -> int:
         with self._conn() as conn, conn.transaction():
             n = conn.execute(
@@ -297,6 +386,23 @@ class ClauseStore:
             rows = conn.execute(sql, params).fetchall()
         return [_row_to_chunk(r) for r in rows]
 
+    def people_in_library(self) -> list[str]:
+        """Individuals who are named in the contracts: employees (employment agreements are
+        between Corvane and a person) and every signatory on a preamble's signature lines."""
+        from app.services.pii import signatories_in
+
+        with self._conn() as conn:
+            employees = conn.execute(
+                "SELECT vendor FROM contracts WHERE doc_type = 'EMPLOYMENT'"
+            ).fetchall()
+            preambles = conn.execute(
+                "SELECT content FROM chunks WHERE is_current AND clause_heading = 'Preamble'"
+            ).fetchall()
+        names = {r["vendor"] for r in employees}
+        for r in preambles:
+            names.update(signatories_in(r["content"]))
+        return sorted(names)
+
     def clause_chunks(self, contract_id: str, clause_key: str) -> list[Chunk]:
         """All current chunks of one clause, in order - the 'parent' of any one of them."""
         with self._conn() as conn:
@@ -329,6 +435,10 @@ class ClauseStore:
         return [SearchHit(_row_to_chunk(r), float(r["score"])) for r in rows]
 
 
+def _squash(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
 def _filters(
     contract_id: str | None, vendor: str | None, doc_type: str | None
 ) -> tuple[list[str], list]:
@@ -336,9 +446,11 @@ def _filters(
     if contract_id:
         where.append("k.contract_id = %s")
         params.append(contract_id)
-    if vendor:
-        where.append("c.vendor ILIKE %s")
-        params.append(f"%{vendor}%")
+    if vendor and (needle := _squash(vendor)):
+        # Match ignoring case, spaces and punctuation, so "Redmaple", "Red Maple" and
+        # "red-maple" all find "Red Maple Facilities Corp." (a decomposer said "Redmaple").
+        where.append("regexp_replace(lower(c.vendor), '[^a-z0-9]', '', 'g') LIKE %s")
+        params.append(f"%{needle}%")
     if doc_type:
         where.append("c.doc_type = %s")
         params.append(doc_type.upper())

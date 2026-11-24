@@ -4,6 +4,8 @@ Contract ID: SOW-TIDEWATER-001
 Vendor: Tidewater Data Systems Ltd.
 Document Type: SOW
 Effective Date: 2025-07-03
+Signed for Corvane Industries Inc.: Omar Siddiqui, Chief Procurement Officer
+Signed for Tidewater Data Systems Ltd.: Tariq Castellano, Chief Executive Officer
 
 ## 1. Scope
 

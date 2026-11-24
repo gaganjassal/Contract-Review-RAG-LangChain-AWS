@@ -4,6 +4,8 @@ Contract ID: MSA-BLUEHARBOR-001
 Vendor: Blue Harbor Logistics LLC
 Document Type: MSA
 Effective Date: 2025-01-11
+Signed for Corvane Industries Inc.: Julia Ferreira, VP Operations
+Signed for Blue Harbor Logistics LLC: Mei Okonkwo, VP Commercial
 
 ## 1. Definitions
 

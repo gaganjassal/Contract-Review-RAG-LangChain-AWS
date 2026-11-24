@@ -1,0 +1,107 @@
+"""Token metering and the per-run token cap (no API calls)."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from app.core.config import Settings
+from app.core.llm import AnthropicLLM, FakeLLM, RedactingLLM, Usage, with_meter
+from app.core.usage import Prices, TokenBudgetExceeded, TokenMeter, total_tokens
+
+CALL = Usage(input_tokens=1000, output_tokens=200, cache_read_input_tokens=3000, calls=1)
+
+
+def test_meter_totals_by_task_and_estimates_cost():
+    m = TokenMeter()
+    m.record("answer", CALL)
+    m.record("answer", CALL)
+    m.record("judge_answer", Usage(input_tokens=500, output_tokens=50, calls=1))
+    snap = m.snapshot()
+    assert snap["total"]["calls"] == 3
+    assert snap["total"]["tokens"] == 2 * 4200 + 550
+    assert list(snap["by_task"]) == ["answer", "judge_answer"]  # biggest first
+    # Opus 5.5 list prices: 1000 in x $4 + 200 out x $20 + 3000 cache read x $0.20 per million
+    assert Prices().cost(CALL) == pytest.approx((4000 + 4000 + 600) / 1_000_000)
+
+
+def test_cap_blocks_the_next_call_once_reached():
+    m = TokenMeter(budget=5000)
+    m.check("answer")
+    m.record("answer", CALL)  # 4,200 used: still under
+    m.check("answer")
+    m.record("answer", CALL)  # 8,400: over (one call of overshoot, by design)
+    with pytest.raises(TokenBudgetExceeded):
+        m.check("answer")
+    snap = m.snapshot()
+    assert snap["budget_reached"] and snap["blocked_calls"] == 1
+
+
+def test_fake_llm_counts_every_call_including_json_helpers():
+    m = TokenMeter()
+    llm = with_meter(FakeLLM(usage_per_call=CALL), m)
+    llm.generate("sys", "q")
+    llm.generate_json("sys", "q", {}, task="verify_claims")
+    list(llm.converse_stream("sys", [{"role": "user", "content": "hi"}], memory=None))
+    assert set(m.snapshot()["by_task"]) == {"answer", "verify_claims", "chat"}
+    assert total_tokens(m.total) == 3 * 4200
+
+
+def test_metering_a_client_does_not_change_the_original():
+    base = FakeLLM(usage_per_call=CALL)
+    m = TokenMeter()
+    metered = with_meter(base, m)
+    base.generate("sys", "q")
+    assert m.total.calls == 0
+    metered.generate("sys", "q")
+    assert m.total.calls == 1
+
+
+class _Redactor:
+    def redact(self, t):
+        return t
+
+    def restore(self, t):
+        return t
+
+    def restore_obj(self, o):
+        return o
+
+
+def test_redacting_wrapper_passes_the_meter_through():
+    m = TokenMeter(budget=1)
+    llm = with_meter(RedactingLLM(FakeLLM(usage_per_call=CALL), _Redactor()), m)
+    llm.generate("sys", "q")
+    with pytest.raises(TokenBudgetExceeded):
+        llm.generate("sys", "q")
+
+
+class _FakeMessages:
+    def __init__(self):
+        self.calls = 0
+
+    def create(self, **kw):
+        self.calls += 1
+        usage = SimpleNamespace(
+            input_tokens=900,
+            output_tokens=100,
+            cache_read_input_tokens=0,
+            cache_creation_input_tokens=0,
+        )
+        block = SimpleNamespace(type="text", text='{"ok": true}')
+        return SimpleNamespace(
+            usage=usage, content=[block], stop_reason="end_turn", model=kw["model"]
+        )
+
+
+def test_anthropic_client_stops_before_calling_the_api_when_over_budget():
+    llm = AnthropicLLM(Settings(_env_file=None, anthropic_api_key="test-key"))
+    messages = _FakeMessages()
+    llm._client = SimpleNamespace(beta=SimpleNamespace(messages=messages))
+    m = TokenMeter(budget=1500)
+    metered = llm.with_meter(m)
+    metered.generate_json("sys", "q", {}, task="decompose")
+    metered.generate_json("sys", "q", {}, task="decompose")  # 1,000 used: allowed
+    with pytest.raises(TokenBudgetExceeded):
+        metered.generate_json("sys", "q", {}, task="decompose")
+    assert messages.calls == 2  # the third request never left the process
+    assert m.snapshot()["by_task"]["decompose"]["tokens"] == 2000

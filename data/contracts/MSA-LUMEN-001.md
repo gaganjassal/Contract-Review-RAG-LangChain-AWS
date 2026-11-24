@@ -4,6 +4,8 @@ Contract ID: MSA-LUMEN-001
 Vendor: Lumen Grove Marketing Co.
 Document Type: MSA
 Effective Date: 2025-01-12
+Signed for Corvane Industries Inc.: Julia Ferreira, VP Operations
+Signed for Lumen Grove Marketing Co.: Tariq Castellano, Chief Executive Officer
 
 ## 1. Definitions
 

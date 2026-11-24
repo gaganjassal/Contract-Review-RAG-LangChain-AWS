@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.agents.rag_chain import build_rag_chain, pipeline_fetcher
 from app.api.deps import Services, get_services
+from app.core.tracing import traced
 from app.services.retrieval import Filters, RetrievalOptions
 
 router = APIRouter(tags=["ask"])
@@ -76,6 +77,7 @@ class AskResponse(BaseModel):
     usage: dict
 
 
+@traced("answer_question")
 def _run(req: RetrievalControls, question: str, svc: Services, decomposition: str) -> dict:
     fetch = pipeline_fetcher(svc.pipeline, req.options(svc), svc.llm, decomposition=decomposition)
     chain = build_rag_chain(
