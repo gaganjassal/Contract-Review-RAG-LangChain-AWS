@@ -397,10 +397,10 @@ def run(
     results: dict = {}
 
     def stage(name: str, fn):
-        before = meter.total
+        before, usd_before = meter.total, meter.usd
         results[name] = fn()
         spent = diff(meter.total, before)
-        stages[name] = {**spent.as_dict(), "usd": round(meter.prices.cost(spent), 4)}
+        stages[name] = {**spent.as_dict(), "usd": round(meter.usd - usd_before, 4)}
 
     if kind in {"retrieval", "full"}:
         specs = PIPELINES if use_llm else tuple(s for s in PIPELINES if not s.decompose)

@@ -145,14 +145,14 @@ class AnthropicLLM:
     ) -> tuple[Any, Usage]:
         if self.meter is not None:
             self.meter.check(task)
+        model = self.s.model_for(task)
         response = self._client.beta.messages.create(
-            model=self.s.anthropic_model,
+            model=model,
             max_tokens=self.s.anthropic_max_tokens,
             system=system,
             messages=messages,
             output_config=output_config,
-            betas=[FALLBACK_BETA],
-            fallbacks="default",
+            **_fallback_params(model),
         )
         u = Usage.from_api(response.usage)
         log.info(
@@ -166,7 +166,8 @@ class AnthropicLLM:
             u.cache_creation_input_tokens,
         )
         if self.meter is not None:
-            self.meter.record(task, u)
+            # Priced at the model that answered (a refusal fallback may differ from `model`).
+            self.meter.record(task, u, model=response.model or model)
         return response, u
 
     @traced("claude.generate", run_type="llm")
@@ -228,19 +229,22 @@ class AnthropicLLM:
                 "trigger": {"type": "input_tokens", "value": self.s.compaction_trigger_tokens},
             },
         ]
+        model = self.s.model_for("chat")
+        fallback = _fallback_params(model)
+        betas = [*fallback.pop("betas", []), CONTEXT_BETA, COMPACTION_BETA]
         for _ in range(12):  # hard stop on runaway tool loops
             if self.meter is not None:
                 self.meter.check("chat")
             with self._client.beta.messages.stream(
-                model=self.s.anthropic_model,
+                model=model,
                 max_tokens=self.s.anthropic_max_tokens,
                 system=system,
-                messages=convo,
+                messages=with_history_marker(convo),
                 tools=tools,
                 context_management={"edits": edits},
                 output_config={"effort": self.s.anthropic_effort},
-                betas=[FALLBACK_BETA, CONTEXT_BETA, COMPACTION_BETA],
-                fallbacks="default",
+                betas=betas,
+                **fallback,
             ) as stream:
                 for text in stream.text_stream:
                     yield ("text", text)
@@ -248,9 +252,10 @@ class AnthropicLLM:
             step = Usage.from_api(final.usage)
             usage.add(step)
             if self.meter is not None:
-                self.meter.record("chat", step)
+                self.meter.record("chat", step, model=final.model or model)
             log.info(
-                "llm task=chat stop=%s in=%s out=%s cache_read=%s cache_write=%s",
+                "llm task=chat model=%s stop=%s in=%s out=%s cache_read=%s cache_write=%s",
+                final.model,
                 final.stop_reason,
                 step.input_tokens,
                 step.output_tokens,
@@ -291,6 +296,43 @@ class AnthropicLLM:
             convo.append(tool_msg)
             new_messages.append(tool_msg)
         raise RuntimeError("chat turn exceeded 12 tool iterations")
+
+
+def with_history_marker(messages: list[dict]) -> list[dict]:
+    """A copy of `messages` with a cache breakpoint on the last content block.
+
+    The system prompt has its own breakpoint (rules + playbook). This second one moves to the
+    newest block on every request, so each request *reads* the whole earlier conversation
+    from the cache and *writes* only what was added since the previous request:
+
+        request N:    [system]* [turn 1 .. turn N-1]  [new user msg]*      * = breakpoint
+        request N+1:  [system]* [turn 1 .. new user msg][reply][next msg]*
+                                └──── read from cache ───┘ └─ written ─┘
+
+    Only the copy sent to the API is changed; the stored history stays byte-for-byte as it was.
+    String contents are sent as one text block every time, so the bytes of earlier turns are
+    identical from one request to the next (a prefix that changes shape would never match).
+    """
+    out = []
+    for m in messages:
+        content = m["content"]
+        if isinstance(content, str):
+            content = [{"type": "text", "text": content}]
+        out.append({**m, "content": [dict(b) for b in content]})
+    if out and out[-1]["content"]:
+        out[-1]["content"][-1]["cache_control"] = {"type": "ephemeral"}
+    return out
+
+
+def _fallback_params(model: str) -> dict:
+    """Server-side refusal fallback, for models that have one.
+
+    Haiku 5.5 has no server-side fallback: `fallbacks="default"` does nothing there and a list
+    of fallback models is a 400, so Haiku requests omit the parameter (and its beta).
+    """
+    if "haiku" in model:
+        return {}
+    return {"betas": [FALLBACK_BETA], "fallbacks": "default"}
 
 
 def _run_memory(memory: MemoryBackend | None, command: dict) -> tuple[bool, str]:

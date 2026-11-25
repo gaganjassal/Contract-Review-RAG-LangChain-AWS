@@ -97,7 +97,7 @@ def configure(
         tags=[f"release:{settings.release}"],
         metadata={
             "release": settings.release,
-            "model": settings.anthropic_model,
+            "model": settings.model_summary(),
             "retrieval_mode": settings.retrieval_mode,
             "reranker": settings.reranker,
             "pii_redaction": settings.pii_redaction,
