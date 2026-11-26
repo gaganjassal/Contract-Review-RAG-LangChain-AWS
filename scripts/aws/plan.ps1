@@ -4,8 +4,10 @@
 .PARAMETER Local
   Plan against an empty local state, before bootstrap has created the state bucket. A temporary
   local_override.tf switches the backend to local for the run, then is removed.
+.PARAMETER Out
+  Also save the plan to this file (CI summarises it into a pull request comment).
 #>
-param([switch]$Local)
+param([switch]$Local, [string]$Out)
 . "$PSScriptRoot/common.ps1"
 
 $override = Join-Path $TfFull "local_override.tf"
@@ -16,7 +18,8 @@ try {
     } else {
         Initialize-FullBackend
     }
-    Invoke-Checked { terraform -chdir="$TfFull" plan -input=false "-var=image_tag=$(Get-GitSha)" } "terraform plan"
+    $save = if ($Out) { @("-out", $Out) } else { @() } # not -out=x.y: PowerShell splits it at the dot
+    Invoke-Checked { terraform -chdir="$TfFull" plan -input=false "-var=image_tag=$(Get-GitSha)" @save } "terraform plan"
 } finally {
     if ($Local) { Remove-Item $override -ErrorAction SilentlyContinue }
 }

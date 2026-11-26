@@ -5,7 +5,10 @@
   Public checks, then - as a temporary contract editor created for the run and deleted after -
   upload a small contract, ask about it, check the citation and fetch the original file.
   Makes one /ask call (a few Claude calls, about USD 0.05).
+  -Ui also runs the browser test (frontend/e2e-deployed) as the same temporary editor: sign-in
+  redirect, library, viewer and an upload through the real UI. Needs Playwright's Chromium.
 #>
+param([switch]$Ui)
 . "$PSScriptRoot/common.ps1"
 
 $url = Get-TfOutput $TfFull "app_url"
@@ -56,9 +59,10 @@ try {
     } "create smoke user"
     Invoke-Checked { aws cognito-idp admin-set-user-password --user-pool-id $pool --username $email --password $password --permanent } "set password"
     Invoke-Checked { aws cognito-idp admin-add-user-to-group --user-pool-id $pool --username $email --group-name $group } "add to editors"
-    $token = aws cognito-idp admin-initiate-auth --user-pool-id $pool --client-id $client `
+    $tokens = aws cognito-idp admin-initiate-auth --user-pool-id $pool --client-id $client `
         --auth-flow ADMIN_USER_PASSWORD_AUTH --auth-parameters "USERNAME=$email,PASSWORD=$password" `
-        --query AuthenticationResult.IdToken --output text
+        --query AuthenticationResult --output json | ConvertFrom-Json
+    $token = $tokens.IdToken
     if ($LASTEXITCODE -ne 0 -or -not $token) { throw "sign-in failed" }
     $auth = @{ Authorization = "Bearer $token" }
 
@@ -97,6 +101,22 @@ This Agreement remains in force for 3 years from the Effective Date.
     }
     Check "delete the contract" {
         (Invoke-RestMethod "$url/api/documents/$contract" -Method Delete -Headers $auth).contract_id -eq $contract
+    }
+    if ($Ui) {
+        Write-Host "Browser checks (Playwright, same temporary editor)"
+        $cfg = Invoke-RestMethod "$url/config.json"
+        $env:DEPLOYED_URL = $url; $env:COGNITO_AUTHORITY = $cfg.authority; $env:COGNITO_CLIENT_ID = $cfg.clientId
+        $env:ID_TOKEN = $token; $env:ACCESS_TOKEN = $tokens.AccessToken; $env:REFRESH_TOKEN = $tokens.RefreshToken
+        $env:USER_EMAIL = $email
+        Push-Location "$Root/frontend"
+        try {
+            npx playwright test -c playwright.deployed.config.ts --reporter=line
+            if ($LASTEXITCODE -ne 0) { Write-Host "  FAIL  browser test (traces in frontend/test-results)"; $failures++ }
+            else { Write-Host "  PASS  browser test" }
+        } finally {
+            Pop-Location
+            Remove-Item Env:ID_TOKEN, Env:ACCESS_TOKEN, Env:REFRESH_TOKEN -ErrorAction SilentlyContinue
+        }
     }
 } finally {
     aws cognito-idp admin-delete-user --user-pool-id $pool --username $email 2>$null

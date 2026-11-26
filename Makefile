@@ -5,7 +5,7 @@
 #   make github-secrets  one time: copy role ARNs, state bucket and API keys into GitHub
 #   make plan        show what deploy would change (no changes made)
 #   make deploy      registry, image, secrets, infrastructure, web app, sample library
-#   make smoke       end-to-end check through CloudFront as a real signed-in user
+#   make smoke       end-to-end check through CloudFront (API + browser) as a signed-in user
 #   make destroy     remove everything, then prove nothing billable is left
 #   make leftovers   just the "nothing left?" check
 
@@ -29,7 +29,7 @@ seed:
 	$(PWSH) scripts/aws/seed.ps1
 
 smoke:
-	$(PWSH) scripts/aws/smoke.ps1
+	$(PWSH) scripts/aws/smoke.ps1 -Ui
 
 destroy:
 	$(PWSH) scripts/aws/destroy.ps1

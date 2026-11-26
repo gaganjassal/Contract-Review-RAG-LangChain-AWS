@@ -36,6 +36,10 @@ function Invoke-Checked {
 }
 
 function Get-TfOutput([string]$Dir, [string]$Name) {
+    # A fresh checkout (a CI job) hasn't initialised envs/full yet: do it once, quietly.
+    if ($Dir -eq $TfFull -and -not (Test-Path (Join-Path $TfFull ".terraform/terraform.tfstate"))) {
+        Initialize-FullBackend | Out-Host
+    }
     $v = terraform -chdir="$Dir" output -raw $Name 2>$null
     if ($LASTEXITCODE -ne 0) { throw "terraform output '$Name' not found in $Dir - has it been applied?" }
     return $v
@@ -57,6 +61,8 @@ region = "$($env:AWS_REGION)"
 }
 
 function Get-GitSha {
+    # CI passes the tag it built so every step of a run uses the same image.
+    if ($env:IMAGE_TAG) { return $env:IMAGE_TAG }
     $sha = (git -C $Root rev-parse --short=12 HEAD).Trim()
     $dirty = git -C $Root status --porcelain
     if ($dirty) { $sha = "$sha-dirty-$(Get-Date -Format yyyyMMddHHmmss)" } # tags are immutable

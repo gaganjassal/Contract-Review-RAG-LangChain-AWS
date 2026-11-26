@@ -85,45 +85,61 @@ safety net - set `TF_VAR_budget_email` when bootstrapping.
 
 ## Runbook
 
-All commands from the repository root, in PowerShell (`make <target>` runs the same scripts).
-Set the AWS profile first: `$env:AWS_PROFILE = "<your profile>"`.
+**The pipeline is the normal way to change AWS.** Only the one-time bootstrap runs from a PC,
+because the pipeline can't sign in to AWS before its roles exist. The scripts in `scripts/aws`
+are what the pipeline runs, one named step each, so any stage can also be run locally to debug.
 
-### One time
+### One time (from a PC)
 
 ```powershell
+$env:AWS_PROFILE = "<your profile>"
 $env:TF_VAR_budget_email = "<you@example.com>"   # optional: budget alerts
-./scripts/aws/bootstrap.ps1                       # state bucket, GitHub OIDC roles, budget
+./scripts/aws/bootstrap.ps1                       # state bucket + GitHub plan/deploy roles
+./scripts/aws/github-secrets.ps1                  # role ARNs, state bucket, API keys -> GitHub
+gh secret set ADMIN_EMAIL                         # optional: invited as an editor on every deploy
 ```
 
-For CI deploys, `./scripts/aws/github-secrets.ps1` copies the bootstrap outputs and the API keys
-into GitHub repository secrets (`AWS_PLAN_ROLE_ARN`, `AWS_DEPLOY_ROLE_ARN`, `TF_STATE_BUCKET`,
-`ANTHROPIC_API_KEY`, `LANGSMITH_API_KEY`) with `gh secret set`, without printing them. GitHub
-Free has no environments for private repos, so the deploy role trusts workflow runs on `main`.
+`github-secrets.ps1` pipes each value to `gh secret set` on stdin, so nothing is printed.
+GitHub Free has no environments for private repos, so the deploy role trusts workflow runs on
+`main`, and every manual run asks you to retype the action.
 
-### Deploy → demo → destroy
+### Pull requests
+
+`terraform plan` with the read-only role. The result is posted as one PR comment (updated on
+each push) listing the totals and each resource's address and action - no attribute values, so
+no account IDs or ARNs - and the full plan is in the job log.
+
+### Actions → AWS → Run workflow (branch `main`)
+
+| action | Steps (each one is a named step in the run) |
+|---|---|
+| `deploy` | 1 registry → 2 build + push the image (`docker/build-push-action`, layer cache) → 3 app secret → 4 `terraform apply` → 5 web app → 6 wait healthy → 7 schema + sample library → 8 invite `ADMIN_EMAIL` → 9 smoke test (API **and** browser) |
+| `smoke` | the same smoke test against what's deployed |
+| `add-user` | invite `email` (masked in the log); tick `editor` for upload/delete rights |
+| `destroy` | `terraform destroy`, then prove nothing billable is left |
+
+The smoke test (`smoke.ps1 -Ui`) creates a temporary editor with Cognito's admin API (no email,
+no confirmation), then:
+- **API checks** through CloudFront: health, 401 without a token, the ALB refusing direct
+  access, upload → `/ask` → citation → original file → delete;
+- **browser checks** (Playwright, `frontend/e2e-deployed`): a visitor is sent to the Cognito
+  sign-in page; signed in, the library, the viewer and an upload through the UI all work.
+
+The temporary user is deleted at the end. Traces of a failed browser test are attached to the run.
+
+### The same stages from a PC (debugging)
 
 ```powershell
-./scripts/aws/plan.ps1                          # what will be created (no changes)
-./scripts/aws/deploy.ps1                        # ~20 min: image, infra, web app, sample library
-./scripts/aws/add-user.ps1 -Email <you> -Editor # Cognito emails a temporary password
-./scripts/aws/smoke.ps1                         # end-to-end check as a temporary editor
-# ... demo at the printed https://dxxxx.cloudfront.net ...
-./scripts/aws/destroy.ps1                       # removes everything, then checks for leftovers
+./scripts/aws/plan.ps1                   # what would change (no changes)
+./scripts/aws/deploy.ps1                 # all stages; or -Step registry|image|secrets|infra|web|wait|seed
+./scripts/aws/add-user.ps1 -Email <you> -Editor
+./scripts/aws/smoke.ps1 -Ui
+./scripts/aws/destroy.ps1                # then leftovers.ps1 runs automatically
 ```
 
-`deploy.ps1` steps: ECR repository → build and push the API image (Docker Desktop, or Docker in
-WSL) → create the app secret and write its value from `.env` → apply the stack → build the web
-app and upload it → wait for the service to be healthy → run the migration task
-(`scripts/migrate.py --seed`: pgvector, tables, sample library).
-
-`destroy.ps1` ends with `leftovers.ps1`, which checks the tag index **and** queries the
-expensive-if-forgotten resources directly (NAT, Elastic IP, RDS, ALB, ECS, CloudFront).
-
-### From GitHub
-
-- Every pull request runs `terraform plan` with the read-only role (once the secrets exist).
-- **Actions → AWS → Run workflow** (branch `main`) → choose deploy / destroy and type it again to
-  confirm; the job runs the same scripts, and deploy finishes with the smoke test.
+Locally the image is built with Docker Desktop, or Docker in WSL. `common.ps1` turns an
+`aws login` or SSO profile into short-lived environment credentials for each run, because
+Terraform's S3 backend can't read every profile type the AWS CLI can.
 
 ## Security notes
 

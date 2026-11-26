@@ -308,7 +308,7 @@ An honest note: on questions phrased in normal language (e.g. *"What does the SC
 - **Code.** `_report_usage` in [`llm.py`](backend/app/core/llm.py)
 
 ### 27. Infrastructure as code: deploy → demo → destroy
-- **Concept.** One Terraform environment creates the whole stack (71 resources). `scripts/aws/deploy.ps1` builds the image, applies, uploads the web app and seeds; `destroy.ps1` removes everything and then **proves nothing billable is left** (tag index plus direct queries for NAT, RDS, ALB, ECS, CloudFront). GitHub Actions deploys with OIDC roles, so no AWS keys are stored anywhere.
+- **Concept.** One Terraform environment creates the whole stack (71 resources). `scripts/aws/deploy.ps1` builds the image, applies, uploads the web app and seeds; `destroy.ps1` removes everything and then **proves nothing billable is left** (tag index plus direct queries for NAT, RDS, ALB, ECS, CloudFront). **GitHub Actions is the normal way to deploy** (one named step per stage, plan posted on every PR, smoke test through the API and a real browser after each deploy), signing in with OIDC roles, so no AWS keys are stored anywhere; only the one-time bootstrap runs from a PC.
 - **Why it matters.** The full stack costs about USD 0.18 an hour, and only while a demo is running.
 - **Checks.** `terraform fmt` / `validate`, `tflint` and `checkov` run in CI; every `checkov` exception is written next to its resource with the reason.
 - **Code and runbook.** [`infra/terraform`](infra/terraform), [`scripts/aws`](scripts/aws), [`docs/infra.md`](docs/infra.md)
