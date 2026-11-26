@@ -2,7 +2,7 @@
 #   - the S3 bucket holding Terraform state for envs/full (versioned, encrypted, private;
 #     locking uses S3 conditional writes - `use_lockfile` - so no DynamoDB table is needed)
 #   - GitHub Actions' OIDC trust: a read-only "plan" role for pull requests and a "deploy"
-#     role limited to the protected `aws-full` GitHub environment (no AWS keys in GitHub)
+#     role limited to workflow runs on `main` (no AWS keys in GitHub)
 #   - a monthly AWS Budget alert, the safety net for a forgotten deployment
 # None of these cost anything while idle. State for this stack stays local (terraform.tfstate
 # here, git-ignored): it is created once and rarely changes.
@@ -128,11 +128,12 @@ data "aws_iam_policy_document" "deploy_trust" {
       variable = "token.actions.githubusercontent.com:aud"
       values   = ["sts.amazonaws.com"]
     }
-    # Only jobs running in the protected GitHub environment (required reviewer = you).
+    # Only workflow runs on the main branch. Pull requests (sub = ...:pull_request) and other
+    # branches can never get this role; the workflow adds a typed confirmation on top.
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${local.repo}:environment:${var.github_deploy_environment}"]
+      values   = ["repo:${local.repo}:ref:refs/heads/${var.github_deploy_branch}"]
     }
   }
 }
@@ -168,7 +169,7 @@ resource "aws_iam_role_policy" "plan_state" {
 }
 
 # Deploy: creates and destroys the whole stack (VPC, IAM roles, RDS, ...), so it needs broad
-# rights. It is guarded by the trust policy above: only the reviewed `aws-full` environment.
+# rights. It is guarded by the trust policy above: only runs on `main`.
 resource "aws_iam_role" "deploy" {
   name                 = "${var.project}-github-deploy"
   assume_role_policy   = data.aws_iam_policy_document.deploy_trust.json
@@ -176,7 +177,7 @@ resource "aws_iam_role" "deploy" {
 }
 
 resource "aws_iam_role_policy_attachment" "deploy_admin" {
-  #checkov:skip=CKV_AWS_274:Apply/destroy creates IAM roles, VPCs and RDS; the trust policy limits it to the reviewed aws-full GitHub environment
+  #checkov:skip=CKV_AWS_274:Apply/destroy creates IAM roles, VPCs and RDS; the trust policy limits it to workflow runs on main
   role       = aws_iam_role.deploy.name
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }

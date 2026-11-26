@@ -95,9 +95,10 @@ $env:TF_VAR_budget_email = "<you@example.com>"   # optional: budget alerts
 ./scripts/aws/bootstrap.ps1                       # state bucket, GitHub OIDC roles, budget
 ```
 
-For CI deploys, add the bootstrap outputs to GitHub: repository secrets `AWS_PLAN_ROLE_ARN` and
-`TF_STATE_BUCKET`; an environment `aws-full` with yourself as required reviewer and the secrets
-`AWS_DEPLOY_ROLE_ARN`, `ANTHROPIC_API_KEY` (and optionally `LANGSMITH_API_KEY`).
+For CI deploys, `./scripts/aws/github-secrets.ps1` copies the bootstrap outputs and the API keys
+into GitHub repository secrets (`AWS_PLAN_ROLE_ARN`, `AWS_DEPLOY_ROLE_ARN`, `TF_STATE_BUCKET`,
+`ANTHROPIC_API_KEY`, `LANGSMITH_API_KEY`) with `gh secret set`, without printing them. GitHub
+Free has no environments for private repos, so the deploy role trusts workflow runs on `main`.
 
 ### Deploy → demo → destroy
 
@@ -121,14 +122,14 @@ expensive-if-forgotten resources directly (NAT, Elastic IP, RDS, ALB, ECS, Cloud
 ### From GitHub
 
 - Every pull request runs `terraform plan` with the read-only role (once the secrets exist).
-- **Actions → AWS → Run workflow → deploy / destroy** runs the same scripts in the `aws-full`
-  environment after you approve the run; deploy finishes with the smoke test.
+- **Actions → AWS → Run workflow** (branch `main`) → choose deploy / destroy and type it again to
+  confirm; the job runs the same scripts, and deploy finishes with the smoke test.
 
 ## Security notes
 
 | Control | How |
 |---|---|
-| No AWS keys in GitHub | OIDC roles; deploy role trusted only for the `aws-full` environment |
+| No AWS keys in GitHub | OIDC roles; plan role read-only; deploy role trusted only for runs on `main` (PRs can't assume it) |
 | No secrets in Terraform state | App secret value written out-of-band; DB password managed by RDS |
 | API only reachable through CloudFront | ALB security group = CloudFront prefix list; listener requires the `X-Origin-Verify` header |
 | Private data plane | Tasks and RDS in private subnets; S3 buckets private, TLS-only, encrypted |

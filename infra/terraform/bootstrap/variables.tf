@@ -20,10 +20,10 @@ variable "github_repo" {
   default = "Contract-Review-RAG-LangChain-AWS"
 }
 
-variable "github_deploy_environment" {
-  description = "GitHub environment whose jobs may assume the deploy role (add a required reviewer to it)."
+variable "github_deploy_branch" {
+  description = "Branch whose workflow runs may assume the deploy role (GitHub Free has no environments for private repos)."
   type        = string
-  default     = "aws-full"
+  default     = "main"
 }
 
 variable "create_github_oidc_provider" {

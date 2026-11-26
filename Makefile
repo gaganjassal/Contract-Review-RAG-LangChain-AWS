@@ -2,6 +2,7 @@
 # (pwsh runs on Windows, macOS and Linux). Set AWS_PROFILE first.
 #
 #   make bootstrap   one time: state bucket, GitHub OIDC roles, budget alert
+#   make github-secrets  one time: copy role ARNs, state bucket and API keys into GitHub
 #   make plan        show what deploy would change (no changes made)
 #   make deploy      registry, image, secrets, infrastructure, web app, sample library
 #   make smoke       end-to-end check through CloudFront as a real signed-in user
@@ -10,10 +11,13 @@
 
 PWSH := pwsh -NoProfile -File
 
-.PHONY: bootstrap plan deploy seed smoke destroy leftovers
+.PHONY: bootstrap github-secrets plan deploy seed smoke destroy leftovers
 
 bootstrap:
 	$(PWSH) scripts/aws/bootstrap.ps1
+
+github-secrets:
+	$(PWSH) scripts/aws/github-secrets.ps1
 
 plan:
 	$(PWSH) scripts/aws/plan.ps1

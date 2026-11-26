@@ -9,6 +9,6 @@ output "github_plan_role_arn" {
 }
 
 output "github_deploy_role_arn" {
-  description = "Set as the AWS_DEPLOY_ROLE_ARN secret in the GitHub aws-full environment."
+  description = "Set as the AWS_DEPLOY_ROLE_ARN repository secret in GitHub."
   value       = aws_iam_role.deploy.arn
 }

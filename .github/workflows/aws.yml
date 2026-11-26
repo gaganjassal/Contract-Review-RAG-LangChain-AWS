@@ -1,13 +1,13 @@
 name: AWS
 
-# terraform plan on pull requests (read-only role), and a manual deploy / destroy that runs in
-# the protected `aws-full` environment (you approve each run). GitHub signs in to AWS with OIDC:
-# no AWS keys are stored in GitHub.
+# terraform plan on pull requests (read-only role), and a manual deploy / destroy from `main`
+# that you start by hand and confirm by typing the action. GitHub signs in to AWS with OIDC:
+# no AWS keys are stored in GitHub. (GitHub Free has no environments or required reviewers for
+# private repos, so the deploy role trusts runs on `main` instead of an environment.)
 #
-# One-time setup (after `make bootstrap`):
-#   repository secrets      AWS_PLAN_ROLE_ARN, TF_STATE_BUCKET
-#   environment `aws-full`  AWS_DEPLOY_ROLE_ARN, ANTHROPIC_API_KEY, LANGSMITH_API_KEY (optional),
-#                           plus yourself as a required reviewer
+# One-time setup (after `make bootstrap`): ./scripts/aws/github-secrets.ps1 sets the repository
+# secrets AWS_PLAN_ROLE_ARN, AWS_DEPLOY_ROLE_ARN, TF_STATE_BUCKET, ANTHROPIC_API_KEY and
+# LANGSMITH_API_KEY (optional).
 
 on:
   pull_request:
@@ -19,6 +19,10 @@ on:
         type: choice
         options: [deploy, destroy]
         default: deploy
+      confirm:
+        description: "Type the action again (deploy / destroy) to confirm"
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -58,9 +62,9 @@ jobs:
         run: ./scripts/aws/plan.ps1
 
   deploy:
-    if: github.event_name == 'workflow_dispatch'
+    # Only from main (the deploy role refuses any other ref) and only when the action was retyped.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm == inputs.action
     runs-on: ubuntu-latest
-    environment: aws-full
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
