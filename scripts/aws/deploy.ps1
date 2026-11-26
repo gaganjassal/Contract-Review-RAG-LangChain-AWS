@@ -3,7 +3,7 @@
   Deploy the full stack: registry -> image -> secrets -> infrastructure -> web app -> seed.
 .DESCRIPTION
   Run after bootstrap.ps1. Shows the Terraform plan and asks before applying unless
-  -AutoApprove. Starts billing (about USD 0.16/hour, see docs/infra.md) - run destroy.ps1 after
+  -AutoApprove. Starts billing (about USD 0.18/hour, see docs/infra.md) - run destroy.ps1 after
   the demo.
 .EXAMPLE
   $env:AWS_PROFILE = "my-profile"; ./scripts/aws/deploy.ps1
