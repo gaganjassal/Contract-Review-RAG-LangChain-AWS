@@ -10,6 +10,24 @@ $TfBootstrap = Join-Path $Root "infra/terraform/bootstrap"
 $TfFull = Join-Path $Root "infra/terraform/envs/full"
 if (-not $env:AWS_REGION) { $env:AWS_REGION = "us-east-1" }
 
+# Terraform's S3 backend doesn't understand every profile type the AWS CLI does (e.g. an
+# `aws login` session or some SSO setups), so turn the profile into short-lived environment
+# credentials for this process. Values stay in memory and are never printed. CI already has
+# environment credentials from OIDC, so this is skipped there.
+# Environment keys take precedence over AWS_PROFILE for the CLI and Terraform. They're refreshed
+# on every run (CR_EXPORTED_CREDS marks keys we put there), so expired copies never linger.
+if ($env:AWS_PROFILE -and (-not $env:AWS_ACCESS_KEY_ID -or $env:CR_EXPORTED_CREDS)) {
+    Remove-Item Env:AWS_ACCESS_KEY_ID, Env:AWS_SECRET_ACCESS_KEY, Env:AWS_SESSION_TOKEN -ErrorAction SilentlyContinue
+    $exported = aws configure export-credentials --format process 2>$null
+    if ($LASTEXITCODE -eq 0 -and $exported) {
+        $c = $exported | ConvertFrom-Json
+        $env:AWS_ACCESS_KEY_ID = $c.AccessKeyId
+        $env:AWS_SECRET_ACCESS_KEY = $c.SecretAccessKey
+        if ($c.SessionToken) { $env:AWS_SESSION_TOKEN = $c.SessionToken }
+        $env:CR_EXPORTED_CREDS = "1"
+    }
+}
+
 function Invoke-Checked {
     # Run a native command and stop on a non-zero exit code.
     param([scriptblock]$Block, [string]$What)
@@ -35,7 +53,7 @@ key    = "contractreview/full.tfstate"
 region = "$($env:AWS_REGION)"
 "@ | Set-Content -Path $hcl -Encoding utf8
     }
-    Invoke-Checked { terraform -chdir="$TfFull" init -input=false -reconfigure -backend-config=backend.hcl } "terraform init"
+    Invoke-Checked { terraform -chdir="$TfFull" init -input=false -reconfigure "-backend-config=backend.hcl" } "terraform init"
 }
 
 function Get-GitSha {
