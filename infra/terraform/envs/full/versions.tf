@@ -11,7 +11,7 @@ terraform {
     }
   }
 
-  # Bucket and key come from backend.hcl (written by scripts/aws/init.ps1 from the bootstrap
+  # Bucket and key come from backend.hcl (written by Initialize-FullBackend in scripts/aws/common.ps1 from the bootstrap
   # outputs; git-ignored because the bucket name contains the account ID).
   #   terraform init -backend-config=backend.hcl
   backend "s3" {
