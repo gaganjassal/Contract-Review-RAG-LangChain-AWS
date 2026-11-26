@@ -60,6 +60,7 @@ def prices_for(model: str | None, default: Prices) -> Prices:
     Unknown models fall back to `default` with a one-time warning, so a new model id shows
     up as an estimate rather than as zero cost."""
     if model:
+        model = model.rsplit("anthropic.", 1)[-1]  # Bedrock IDs: anthropic.claude-...
         for prefix, p in MODEL_PRICES.items():
             if model.startswith(prefix):
                 return p

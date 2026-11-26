@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 
+import { authHeaders } from "../auth";
+
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url,
@@ -19,6 +21,9 @@ export function PdfView({ url, highlight }: { url: string; highlight?: string })
   const [width, setWidth] = useState(780);
   const box = useRef<HTMLDivElement>(null);
   const target = useMemo(() => (highlight ? norm(highlight) : ""), [highlight]);
+  // PDF.js fetches the file itself, so it needs the sign-in header too. Memoised: a new object
+  // on every render would make react-pdf reload the document.
+  const file = useMemo(() => ({ url, httpHeaders: authHeaders() }), [url]);
 
   useEffect(() => {
     // Fit the page to the panel (minus a small margin for the scrollbar).
@@ -46,7 +51,7 @@ export function PdfView({ url, highlight }: { url: string; highlight?: string })
     <div className="pdf" data-testid="pdf-view" ref={box}>
       {error && <p className="error">{error}</p>}
       <Document
-        file={url}
+        file={file}
         onLoadSuccess={({ numPages }) => setPages(numPages)}
         onLoadError={(e) => setError(e.message)}
       >
@@ -68,3 +73,5 @@ export function PdfView({ url, highlight }: { url: string; highlight?: string })
     </div>
   );
 }
+
+export default PdfView; // for React.lazy (the Viewer loads PDF.js only when a PDF is shown)

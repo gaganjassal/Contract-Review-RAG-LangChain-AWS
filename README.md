@@ -1,6 +1,6 @@
 # ContractReview — Contract Analysis & Legal Research Workbench
 
-> **Stack:** Python 3.12 · FastAPI · LangChain LCEL · Anthropic Claude · PostgreSQL + pgvector · BM25 · cross-encoder reranking · Presidio · LangSmith · React + Vite + TypeScript · Docker · (Phase 4) Terraform on AWS
+> **Stack:** Python 3.12 · FastAPI · LangChain LCEL · Anthropic Claude · PostgreSQL + pgvector · BM25 · cross-encoder reranking · Presidio · LangSmith · React + Vite + TypeScript · Docker · Terraform on AWS (ECS Fargate, RDS, CloudFront, Cognito, Bedrock)
 
 A legal team holds hundreds of contracts and amendments. Answering *"what's our indemnity cap with vendor X, and how does it compare to vendor Y?"* means hours of reading, and the answer has to **cite the exact clause**. When an amendment changes a clause, **only that clause** may change, and the old wording must stay on record.
 
@@ -12,8 +12,8 @@ ContractReview ingests contracts into a **versioned clause store**, finds the ri
 |---|---|---|
 | 1. Foundation, ingestion & cited RAG | Loaders, clause-aware chunking, versioned pgvector store, LCEL `/ask` with citations + refusal guard | ✅ merged |
 | 2. Advanced retrieval & context engineering | Hybrid BM25 + vector, cross-encoder rerank, parent clauses, multi-query, decomposition, CoVe, conversational RAG, prompt caching, Memory Tool, context management, skill packs | ✅ merged |
-| **3. Web frontend, PII safety & RAG eval** | React app (library, PDF viewer with clause highlight, streaming chat, compare, eval dashboard), Presidio PII redaction with a token vault, LangSmith tracing with release tags, golden-set RAG evaluation, skill A/B | ✅ this PR |
-| 4. AWS full deployment | Terraform: VPC, ECS Fargate, RDS pgvector, S3, CloudFront, Bedrock | planned |
+| **3. Web frontend, PII safety & RAG eval** | React app (library, PDF viewer with clause highlight, streaming chat, compare, eval dashboard), Presidio PII redaction with a token vault, LangSmith tracing with release tags, golden-set RAG evaluation, skill A/B | ✅ merged |
+| **4. AWS full deployment** | Terraform: VPC, ECS Fargate, RDS pgvector, S3, CloudFront, Cognito, Bedrock; sign-in with contract editors and matter membership; GitHub OIDC deploy; one-command deploy → demo → destroy | ✅ this PR |
 
 ---
 
@@ -103,7 +103,7 @@ Each section follows **concept → why it matters → where it is in the code**.
 |---|---|---|
 | `openai` (`text-embedding-3-small`, 1536-d) | real use, live tests | needs a key, semantic matching |
 | `hashing` (built in) | unit tests, keyless demo | free and deterministic, but **lexical only** |
-| Bedrock Titan | Phase 4 on AWS | same interface |
+| `bedrock` (Titan Text Embeddings v2, 1024-d) | the AWS deployment | semantic, and the text never leaves AWS (VPC endpoint) |
 
 ### 8. Hybrid retrieval: vector + BM25, fused with Reciprocal Rank Fusion
 - **Concept.** Every question runs two searches: **vector** (pgvector, meaning) and **BM25** (keywords, exact terms). Their ranked lists are merged with weighted **Reciprocal Rank Fusion**: `score(d) = Σ weight / (60 + rank(d))`.
@@ -278,6 +278,41 @@ An honest note: on questions phrased in normal language (e.g. *"What does the SC
 
 - **Code.** [`frontend/src`](frontend/src); citation rendering in [`CitedAnswer.tsx`](frontend/src/components/CitedAnswer.tsx)
 
+- **Code-split.** PDF.js loads only with the Viewer and the charts only with the Evaluation screen: the main bundle went from 342 KB to 141 KB gzipped.
+
+### 24. Sign-in, contract editors and matter membership
+- **Concept.** On AWS every request carries a Cognito **ID token**, checked by the API (signature against the pool's keys, issuer, audience, expiry). The rules are enforced server-side, never only by hiding buttons:
+
+  | Action | Who |
+  |---|---|
+  | upload, amend or delete contracts; start a (paid) eval | the `contract-editors` group |
+  | read contracts, `/ask`, `/compare` | anyone signed in |
+  | a matter's chats, sessions and memory | that matter's members only |
+
+  The first person to open a new matter becomes its **owner** and adds colleagues by email. Even a contract editor can't read a matter they don't belong to.
+- **Why it matters.** Matter memory holds client positions and negotiation decisions; without membership, anyone who knew a matter ID could read it. `AUTH_MODE=off` keeps local development keyless.
+- **Code.** [`backend/app/core/auth.py`](backend/app/core/auth.py), [`backend/app/api/access.py`](backend/app/api/access.py), [`frontend/src/auth.ts`](frontend/src/auth.ts)
+
+### 25. The same image, AWS-native providers
+| Concern | Local | AWS | Code |
+|---|---|---|---|
+| Original files | Postgres `BYTEA` | S3 (`FILE_STORE=s3`) | [`files.py`](backend/app/services/files.py) |
+| Embeddings | OpenAI | Titan v2 through a VPC endpoint | [`embeddings.py`](backend/app/core/embeddings.py) |
+| Claude outage | error | the same call retried on Claude through Bedrock (`BEDROCK_FALLBACK`; 5xx, 429 and connection errors only) | `_create` in [`llm.py`](backend/app/core/llm.py) |
+| Prompt-cache lifetime | 5 min | 1 h (`PROMPT_CACHE_TTL`): questions come minutes apart | [`prompts.py`](backend/app/agents/prompts.py) |
+| Database credentials | `DATABASE_URL` | RDS-managed secret injected as `DB_USER` / `DB_PASSWORD` | [`config.py`](backend/app/core/config.py) |
+
+### 26. Token cost per trace in LangSmith
+- **Concept.** Each Claude span reports `usage_metadata`: all input tokens (cache included, itemised as `cache_read` / `cache_creation`), output tokens and the cost at that model's list price. LangSmith adds them up per request and per chat turn.
+- **Why it matters.** "What did that answer cost?" is answered on the trace itself, per model tier.
+- **Code.** `_report_usage` in [`llm.py`](backend/app/core/llm.py)
+
+### 27. Infrastructure as code: deploy → demo → destroy
+- **Concept.** One Terraform environment creates the whole stack (71 resources). `scripts/aws/deploy.ps1` builds the image, applies, uploads the web app and seeds; `destroy.ps1` removes everything and then **proves nothing billable is left** (tag index plus direct queries for NAT, RDS, ALB, ECS, CloudFront). GitHub Actions deploys with OIDC roles, so no AWS keys are stored anywhere.
+- **Why it matters.** The full stack costs about USD 0.18 an hour, and only while a demo is running.
+- **Checks.** `terraform fmt` / `validate`, `tflint` and `checkov` run in CI; every `checkov` exception is written next to its resource with the reason.
+- **Code and runbook.** [`infra/terraform`](infra/terraform), [`scripts/aws`](scripts/aws), [`docs/infra.md`](docs/infra.md)
+
 ---
 
 ## Run it locally
@@ -296,7 +331,7 @@ docker compose up -d --build
 .\.venv\Scripts\python backend\scripts\seed.py
 ```
 
-Open the app at http://localhost:8080 (nginx serves the React build and forwards `/api` to the API). The API image bakes in the reranker model (no download at startup). It is ~2.4 GB, mostly CPU PyTorch; an ONNX reranker would make it much smaller, which Phase 4 can do. On WSL, keep a WSL terminal open: WSL shuts the distro (and Docker) down shortly after the last WSL session ends.
+Open the app at http://localhost:8080 (nginx serves the React build and forwards `/api` to the API). The API image bakes in the reranker model (no download at startup). It is ~2.4 GB, mostly CPU PyTorch; an ONNX reranker would make it much smaller (planned as a separate change). On WSL, keep a WSL terminal open: WSL shuts the distro (and Docker) down shortly after the last WSL session ends.
 
 ### Option B — no Docker (Windows-friendly)
 

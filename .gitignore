@@ -29,3 +29,16 @@ node_modules/
 *.tsbuildinfo
 frontend/test-results/
 frontend/playwright-report/
+
+# Terraform: state and plans can hold account IDs and resource details; backend.hcl and
+# *.tfvars hold the state bucket name and personal values (e.g. the budget email).
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+infra/terraform/**/backend.hcl
+infra/terraform/**/*.tfvars
+!infra/terraform/**/*.tfvars.example
+
+*_override.tf

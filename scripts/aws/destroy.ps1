@@ -1,0 +1,14 @@
+<#
+.SYNOPSIS
+  Remove the whole stack, then prove nothing billable is left.
+.DESCRIPTION
+  Shows the destroy plan and asks first unless -AutoApprove. Keeps the bootstrap stack (state
+  bucket, GitHub roles, budget), which costs nothing while idle.
+#>
+param([switch]$AutoApprove)
+. "$PSScriptRoot/common.ps1"
+
+$approve = if ($AutoApprove) { @("-auto-approve") } else { @() }
+Initialize-FullBackend
+Invoke-Checked { terraform -chdir="$TfFull" destroy -input=false @approve } "terraform destroy"
+& "$PSScriptRoot/leftovers.ps1"

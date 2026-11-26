@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
-import { PdfView } from "../components/PdfView";
 import type { Clause } from "../types";
+
+// PDF.js is most of the app's JavaScript; load it only when a PDF is actually shown.
+const PdfView = lazy(() => import("../components/PdfView"));
 
 /** One contract: original document (PDF rendered, others as clauses), the selected clause
  *  highlighted, its earlier wording, and the version timeline. */
@@ -70,9 +72,13 @@ export function Viewer() {
                 <strong>v{v.version}</strong> {v.kind === "original" ? "original" : v.amendment_id}
                 <div className="muted">{v.source}</div>
                 {v.changed_clauses.length > 0 && <div>changed: {v.changed_clauses.join(", ")}</div>}
-                <a href={api.fileUrl(c.contract_id, v.version)} target="_blank" rel="noreferrer">
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => api.openFile(c.contract_id, v.version).catch((e) => alert(e))}
+                >
                   open file
-                </a>
+                </button>
               </li>
             ))}
           </ol>
@@ -94,7 +100,9 @@ export function Viewer() {
           {isPdf && view === "document" ? (
             <>
               {active && active.current_version > 1 && <AmendedNote clause={active} />}
-              <PdfView url={api.fileUrl(c.contract_id, 1)} highlight={v1Text} />
+              <Suspense fallback={<p className="muted">Loading the PDF viewer…</p>}>
+                <PdfView url={api.fileUrl(c.contract_id, 1)} highlight={v1Text} />
+              </Suspense>
             </>
           ) : (
             <div className="panel">

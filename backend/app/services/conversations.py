@@ -7,6 +7,8 @@ Tables
                  unchanged for server-side context management and prompt caching to work
   chat_turns     one readable row per question/answer, for the UI and the rewrite step
   memory_files   the Memory Tool's "filesystem", one directory per matter (survives sessions)
+  matter_members who may open a matter's chats and memory (AUTH_MODE=cognito); the first person
+                 to open a new matter becomes its owner and adds colleagues by email
 """
 
 from __future__ import annotations
@@ -69,8 +71,77 @@ class ConversationStore:
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                     PRIMARY KEY (matter_id, path)
                 );
+                CREATE TABLE IF NOT EXISTS matter_members (
+                    matter_id TEXT NOT NULL,
+                    email     TEXT NOT NULL,           -- lower-cased
+                    role      TEXT NOT NULL,           -- owner | member
+                    added_by  TEXT,
+                    added_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    PRIMARY KEY (matter_id, email)
+                );
+                CREATE INDEX IF NOT EXISTS matter_members_email_idx ON matter_members (email);
                 """
             )
+
+    # ------------------------------------------------------------------ matter membership
+    def claim_or_check(self, matter_id: str, email: str) -> bool:
+        """True if `email` may use the matter. A matter nobody belongs to yet is claimed: the
+        caller becomes its owner. One transaction, so two people can't both claim it."""
+        with self._conn() as conn, conn.transaction():
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (matter_id,))
+            rows = conn.execute(
+                "SELECT email FROM matter_members WHERE matter_id = %s", (matter_id,)
+            ).fetchall()
+            if not rows:
+                conn.execute(
+                    "INSERT INTO matter_members (matter_id, email, role, added_by) "
+                    "VALUES (%s, %s, 'owner', %s)",
+                    (matter_id, email, email),
+                )
+                return True
+            return any(r["email"] == email for r in rows)
+
+    def member_role(self, matter_id: str, email: str) -> str | None:
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT role FROM matter_members WHERE matter_id = %s AND email = %s",
+                (matter_id, email),
+            ).fetchone()
+        return row["role"] if row else None
+
+    def members(self, matter_id: str) -> list[dict]:
+        with self._conn() as conn:
+            return conn.execute(
+                "SELECT email, role, added_by, added_at FROM matter_members "
+                "WHERE matter_id = %s ORDER BY role DESC, email",
+                (matter_id,),
+            ).fetchall()
+
+    def add_member(self, matter_id: str, email: str, added_by: str) -> None:
+        with self._conn() as conn:
+            conn.execute(
+                "INSERT INTO matter_members (matter_id, email, role, added_by) "
+                "VALUES (%s, %s, 'member', %s) ON CONFLICT (matter_id, email) DO NOTHING",
+                (matter_id, email, added_by),
+            )
+
+    def remove_member(self, matter_id: str, email: str) -> int:
+        """Owners can't be removed (a matter always keeps one)."""
+        with self._conn() as conn:
+            cur = conn.execute(
+                "DELETE FROM matter_members WHERE matter_id = %s AND email = %s "
+                "AND role <> 'owner'",
+                (matter_id, email),
+            )
+        return cur.rowcount
+
+    def matters_for(self, email: str) -> list[dict]:
+        with self._conn() as conn:
+            return conn.execute(
+                "SELECT matter_id, role, added_at FROM matter_members WHERE email = %s "
+                "ORDER BY matter_id",
+                (email,),
+            ).fetchall()
 
     # ------------------------------------------------------------------ sessions
     def create_session(self, matter_id: str) -> str:

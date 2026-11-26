@@ -28,6 +28,8 @@ dependencies = [
   # that matches spaCy 3.8).
   "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
   "langsmith>=0.3",
+  "pyjwt[crypto]>=2.9",  # verifies Cognito ID tokens (AUTH_MODE=cognito)
+  "boto3>=1.35",  # S3 file store, Bedrock Titan embeddings, Bedrock Claude fallback
 ]
 
 [project.optional-dependencies]

@@ -1,3 +1,5 @@
+# Build from the repository root (the image needs data/ too):
+#   docker build -f backend/Dockerfile -t contractreview-api .
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -10,8 +12,8 @@ WORKDIR /app
 # CPU-only PyTorch first, so sentence-transformers doesn't pull the multi-GB CUDA build.
 RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
 
-COPY pyproject.toml ./
-COPY app ./app
+COPY backend/pyproject.toml ./
+COPY backend/app ./app
 RUN pip install ".[rerank]"
 
 # Bake the reranker model into the image: no download (or Hugging Face outage) at startup.
@@ -19,7 +21,10 @@ RUN python -c "from sentence_transformers import CrossEncoder; \
 CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2')" \
  && chmod -R a+rX /opt/hf
 
-COPY scripts ./scripts
+COPY backend/scripts ./scripts
+# The firm playbook, the golden eval set and the sample library. Settings resolve data/ from the
+# repository root, which is / in the image (docker compose still mounts ./data over it).
+COPY data /data
 
 RUN useradd --create-home appuser
 USER appuser
