@@ -15,6 +15,13 @@ if ($providers -match "token\.actions\.githubusercontent\.com") {
     $env:TF_VAR_create_github_oidc_provider = "false"
     Write-Host "Reusing the account's existing GitHub OIDC provider."
 }
+# Newer repos sign OIDC tokens with immutable subjects (repo:<owner>@<id>/<repo>@<id>:...);
+# the roles must trust that prefix too. Read at run time so the IDs are never committed.
+$oidc = gh api "repos/{owner}/{repo}/actions/oidc/customization/sub" 2>$null | ConvertFrom-Json
+if ($LASTEXITCODE -eq 0 -and $oidc.use_immutable_subject -and $oidc.sub_claim_prefix) {
+    $env:TF_VAR_github_sub_prefix = $oidc.sub_claim_prefix
+    Write-Host "GitHub uses immutable OIDC subjects for this repo; trusting both formats."
+}
 $approve = if ($AutoApprove) { @("-auto-approve") } else { @() }
 Invoke-Checked { terraform -chdir="$TfBootstrap" apply -input=false @approve } "terraform apply (bootstrap)"
 Initialize-FullBackend

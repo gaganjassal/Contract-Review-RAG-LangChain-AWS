@@ -13,6 +13,9 @@ locals {
   account_id   = data.aws_caller_identity.current.account_id
   state_bucket = "${var.project}-tfstate-${local.account_id}"
   repo         = "${var.github_owner}/${var.github_repo}"
+  # GitHub's token subject starts with repo:<owner>/<repo>, or - with immutable subjects, which
+  # survive a rename - repo:<owner>@<id>/<repo>@<id>. Trust both so either format works.
+  sub_prefixes = distinct(compact(["repo:${local.repo}", var.github_sub_prefix]))
 }
 
 # ---------------------------------------------------------------------- state bucket
@@ -111,7 +114,7 @@ data "aws_iam_policy_document" "plan_trust" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${local.repo}:pull_request", "repo:${local.repo}:ref:refs/heads/*"]
+      values   = flatten([for p in local.sub_prefixes : ["${p}:pull_request", "${p}:ref:refs/heads/*"]])
     }
   }
 }
@@ -133,7 +136,7 @@ data "aws_iam_policy_document" "deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${local.repo}:ref:refs/heads/${var.github_deploy_branch}"]
+      values   = [for p in local.sub_prefixes : "${p}:ref:refs/heads/${var.github_deploy_branch}"]
     }
   }
 }

@@ -20,6 +20,16 @@ variable "github_repo" {
   default = "Contract-Review-RAG-LangChain-AWS"
 }
 
+variable "github_sub_prefix" {
+  description = <<-EOT
+    The repo's OIDC subject prefix when GitHub uses immutable subjects
+    (repo:<owner>@<owner_id>/<repo>@<repo_id>); bootstrap.ps1 reads it with
+    `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`. Empty = classic subjects only.
+  EOT
+  type        = string
+  default     = ""
+}
+
 variable "github_deploy_branch" {
   description = "Branch whose workflow runs may assume the deploy role (GitHub Free has no environments for private repos)."
   type        = string
