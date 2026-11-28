@@ -20,7 +20,7 @@ param(
 )
 . "$PSScriptRoot/common.ps1"
 
-$approve = if ($AutoApprove) { @("-auto-approve") } else { @() }
+$approve = @(if ($AutoApprove) { "-auto-approve" }) # @(...) outside: an `if` unwraps a 1-item array, and splatting a string passes its characters
 $tag = Get-GitSha
 Initialize-FullBackend
 
@@ -64,14 +64,21 @@ function Step-Web {
 function Step-Wait {
     $cluster = Get-TfOutput $TfFull "cluster_name"
     $service = Get-TfOutput $TfFull "service_name"
-    Invoke-Checked { aws ecs wait services-stable --cluster $cluster --services $service } "ecs wait"
+    # The CLI waiter gives up after 10 minutes; a first deploy (image pull + health checks) can
+    # take longer, so wait in rounds, up to 30 minutes.
+    for ($round = 1; $round -le 3; $round++) {
+        aws ecs wait services-stable --cluster $cluster --services $service
+        if ($LASTEXITCODE -eq 0) { return }
+        Write-Host "  service not stable yet (round $round of 3)"
+    }
+    throw "ECS service $service did not become stable in 30 minutes"
 }
 
 $steps = [ordered]@{
     registry = { Step-Registry }; image = { Step-Image }; secrets = { Step-Secrets }
     infra = { Step-Infra }; web = { Step-Web }; wait = { Step-Wait }; seed = { & "$PSScriptRoot/seed.ps1" }
 }
-$run = if ($Step -eq "all") { @($steps.Keys | Where-Object { -not ($NoSeed -and $_ -eq "seed") }) } else { @($Step) }
+$run = @(if ($Step -eq "all") { $steps.Keys | Where-Object { -not ($NoSeed -and $_ -eq "seed") } } else { $Step })
 $i = 0
 foreach ($name in $run) {
     $i++
