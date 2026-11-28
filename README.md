@@ -13,13 +13,38 @@ ContractReview ingests contracts into a **versioned clause store**, finds the ri
 |---|---|---|
 | **Difficulty** | Advanced (4/5) | Model-quality and data-safety constraints shape the architecture: a versioned clause store where an amendment changes only its clause, retrieval stages kept only where a benchmark proved them, Chain-of-Verification before answers ship, and PII tokenised before any model call (including streamed output and embeddings). |
 | **Depth** | Moderate (3/5) | Refusal guards, deterministic and idempotent chunk IDs, PII edge cases, auth and matter membership on every request, a Bedrock fallback and an eval token cap, each with tests. Short of Deep: no explicit timeouts on model calls, and streaming chat turns have no fallback or partial-failure handling. |
-| **Maturity** | Dev / demo (2/5) | Reproducible setup, 223 tests, a scored 30-question eval and a measured eval cost meet Dev / demo. Hardened demo is blocked by model calls with no timeout set (the SDK default waits up to 10 minutes). |
-| **Scope** | 9 agents · 1 tool · 19 endpoints · ~6.5k lines Python + ~1.2k front end · ~1.5k lines Terraform (71 resources) | A RAG application with a web UI, deployable as a full AWS stack. Also ~2.4k lines of tests. Endpoints: 17 API routes + /me + /health. Resources from terraform plan of envs/full (bootstrap adds 11). |
-| **Cost & build time** | ~$0.05 per question · ~15 min to stand up (est.) | Claude inference is the cost per question; the full eval run is USD 2.93. Running on AWS adds about USD 0.18 an hour (NAT, Fargate, ALB, Bedrock endpoint, RDS), estimated from list prices and not yet measured. |
+| **Maturity** | Dev / demo (2/5) | Reproducible setup, 225 tests, a scored 30-question eval, a measured eval cost and a deploy-smoke-destroy cycle run through the pipeline meet Dev / demo. Hardened demo is blocked by model calls with no timeout set (the SDK default waits up to 10 minutes). |
+| **Scope** | 9 agents · 1 tool · 19 endpoints · ~6.5k lines Python + ~1.2k front end · ~1.5k lines Terraform (71 resources) | A RAG application with a web UI, deployed as a full AWS stack through the pipeline. Also ~2.4k lines of tests. Endpoints: 17 API routes + /me + /health. Resources from terraform plan of envs/full (bootstrap adds 11). |
+| **Cost & build time** | ~$0.05 per question · ~16 min to stand up | Claude inference is the cost per question; the full eval run is USD 2.93. Running on AWS adds about USD 0.18 an hour (NAT, Fargate, ALB, Bedrock endpoint, RDS), estimated from list prices and not yet measured. Locally, docker compose build plus seeding is estimated at ~15 min (not timed). |
 | **Data sensitivity** | Synthetic contracts; PII redacted | Real use would hold confidential contracts and signatory names; names are tokenised before any model call and embeddings stay in AWS on the deployed stack. |
 
-Type: LLM / agent app · Scored with [`docs/project-metrics.md`](docs/project-metrics.md) on 2026-11-28 at `90a57db`.
+Type: LLM / agent app · Scored with [`docs/project-metrics.md`](docs/project-metrics.md) on 2026-11-28 at `06f6ba3`.
 <!-- project-metrics:end -->
+
+<!-- project-maturity:start -->
+<!-- Generated from docs/maturity.json by the jassalcorp plugin (assess-maturity). Edit the JSON, then re-run. -->
+**Maturity: Dev / demo (2.1/5)**, a weighted average over 7 areas, focused on LLM / agents. A cited-RAG contract workbench that installs from a clean clone, passes its offline tests and has run a full deploy, smoke test and destroy on AWS, held back by no timeout on model calls, unpinned Python dependencies, an admin-level deploy role and a personal email in commit identities.
+
+| Area | Weight | Level | Held back by |
+|---|---|---|---|
+| **LLM / agents** (focus) | 30% | ●●○○○ 2/5 | Timeouts and retries around model calls |
+| **Infrastructure** | 10% | ●●○○○ 2/5 | Alarms on the failure signals, Retries and a DLQ on async paths |
+| **App / API** | 10% | ●●○○○ 2/5 | Auth and rate limiting, Error tracking |
+| **Data** | 10% | ●○○○○ 1/5 | Schema documented |
+| **Works** | 20% | ●●●●○ 4/5 | Measured in real use: load test, SLO or usage record |
+| **Quality** | 10% | ●○○○○ 1/5 | Dependencies pinned (lockfile or exact versions) |
+| **Security** | 10% | ●○○○○ 1/5 | prepublish-scan clean: no secrets, account IDs or local paths in files or history |
+
+Fixes that raise the overall score most:
+
+| Fix | Area | Raises overall by |
+|---|---|---|
+| Timeouts and retries around model calls | LLM / agents → 3/5 | +0.30 |
+| Measured in real use: load test, SLO or usage record | Works → 5/5 | +0.20 |
+| Dependencies pinned (lockfile or exact versions) | Quality → 2/5 | +0.10 |
+
+Not applicable: ML model. Scored with [docs/project-maturity.md](docs/project-maturity.md) on 2026-11-28 at `84443ab`; every assessment is kept as a `maturity/*` git tag.
+<!-- project-maturity:end -->
 
 ## Status
 
@@ -42,6 +67,12 @@ Captured from the full stack deployed to AWS (CloudFront, Cognito, ECS Fargate, 
 ---
 
 ## Architecture
+
+<p align="center"><img src="docs/architecture.png" alt="A lawyer signs in with Cognito and opens the React app through CloudFront, which serves it from S3 and forwards /api calls to an ALB in front of a FastAPI service on ECS Fargate. The service searches clauses in RDS PostgreSQL with pgvector, keeps contract files in S3, embeds with Bedrock Titan, answers with Claude (Bedrock as fallback) and sends traces to LangSmith; GitHub Actions pushes the image to ECR." width="900"></p>
+
+The deployed stack on AWS. Interactive versions with copy and export: [`docs/architecture.html`](docs/architecture.html) (light) and [`docs/architecture-dark.html`](docs/architecture-dark.html) (dark); the spec is [`docs/architecture.json`](docs/architecture.json).
+
+Inside the API, one request flows like this:
 
 ```
    React app (Vite + TS)  ──/api──►  FastAPI          (nginx in Docker, Vite proxy in dev)
@@ -457,6 +488,7 @@ cd frontend; npx playwright test
 | `live` (13) | Phase 1 smoke · identifiers · follow-ups · prompt cache · memory across sessions · `/compare` · eval gate: **hybrid + rerank beats vector-only on recall@5**, identifiers ranked first, decomposition completes comparisons | OpenAI + Anthropic keys |
 | Vitest (8) | citation markers become clickable chips (single, grouped, invalid, memory), Markdown tables keep their chips, SSE parsing across chunk boundaries | nothing |
 | Playwright (1) | upload a PDF → ask in chat → click the citation → the original PDF opens with the clause highlighted | runs its own offline backend |
+| Playwright deployed (2) | against the AWS stack: a visitor without a session is sent to Cognito sign-in; a signed-in editor uses the library, viewer and upload end to end | a deployed stack (`smoke.ps1 -Ui`) |
 
 CI (GitHub Actions) runs gitleaks; backend lint and tests against a pgvector service container; frontend type-check, Vitest and build; and the Playwright smoke test. Tests never touch `DATABASE_URL`, so your dev data is safe.
 
@@ -467,7 +499,6 @@ CI (GitHub Actions) runs gitleaks; backend lint and tests against a pgvector ser
 | No timeout on model calls | A hung Claude call holds a request for up to 10 minutes instead of failing over to Bedrock quickly. |
 | Python dependencies not locked | `pyproject.toml` has floors only, so a rebuild can pull a newer LangChain or Anthropic SDK and behave differently. |
 | Streaming chat has no fallback | An Anthropic outage fails every chat turn; the Bedrock fallback covers single calls only. |
-| Full AWS stack never deployed | The 71-resource plan, the deploy pipeline and the deployed-site smoke test are unproven until one deploy-smoke-destroy cycle runs. |
 | No evals in CI | A prompt or retrieval change can lower accuracy without any check failing. |
 | No prompt-injection tests | Instructions planted in an uploaded contract are not tested against. |
 | Eval cost measured on the all-Opus run | The per-question cost with the current Sonnet/Haiku/Opus split is unknown. |
@@ -489,5 +520,5 @@ backend/tests/          unit · db · live · eval
 frontend/src/           pages (Library, Viewer, Chat, Compare, Eval) · components (CitedAnswer, PdfView) · api
 frontend/e2e/           Playwright smoke test
 data/                   generators + generated contracts, amendments, playbook, eval/golden.json
-docs/                   eval-results.md (+ .json), infra.md, screenshots/
+docs/                   architecture diagram (.json spec, .png/.svg/.html), metrics.json, maturity.json, eval-results.md (+ .json), infra.md, screenshots/
 ```

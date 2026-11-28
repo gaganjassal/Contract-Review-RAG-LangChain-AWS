@@ -2,64 +2,207 @@
   "schema": "project-metrics/v1",
   "repo": "gaganjassal/Contract-Review-RAG-LangChain-AWS",
   "assessed": "2026-11-28",
-  "commit": "90a57db",
-  "type": { "primary": "llm-agent", "also": ["cloud-iac", "web-app"] },
+  "commit": "06f6ba3",
+  "type": {
+    "primary": "llm-agent",
+    "also": [
+      "cloud-iac",
+      "web-app"
+    ]
+  },
   "tiles": [
-    { "slot": "sizeA", "value": "9", "label": "agents", "source": "backend/app/agents + core/llm.py: 9 steps that make their own Claude call (classify_skill, multi_query, decompose, contextualize, answer, extract_claims, verify_claims, revise, chat); eval-only judge_answer, judge_relevancy and optimize_skill not counted" },
-    { "slot": "sizeB", "value": "1", "label": "tools", "source": "core/llm.py MEMORY_TOOL: Claude's Memory Tool (view/create/str_replace/insert/delete/rename), run by services/memory.py" },
-    { "slot": "proof", "value": "223", "label": "tests", "source": "pytest --collect-only: 214 (141 unit, 73 db; 13 of them live) + Vitest run: 8 + Playwright e2e/smoke.spec.ts: 1. The 2 deployed-site Playwright tests are left out: they have never run" },
-    { "slot": "cost", "value": "~$0.05", "label": "per question", "source": "docs/eval-results.json tokens.by_task (2026-11-23, all-Opus run): answer $1.6932/91 + verify_claims $0.3562/29 + extract_claims $0.2622/29 + decompose/revise/classify $0.1423/30 = ~$0.045. Current Sonnet/Haiku tiers not re-measured", "measured": true },
-    { "slot": "time", "value": "~15 min", "label": "to stand up, est.", "source": "Not timed: docker compose build (CPU torch + cross-encoder, ~2.4 GB image) plus seeding the 40 sample contracts", "measured": false }
+    {
+      "slot": "sizeA",
+      "value": "9",
+      "label": "agents",
+      "source": "backend/app/agents + core/llm.py: 9 steps that make their own Claude call (classify_skill, multi_query, decompose, contextualize, answer, extract_claims, verify_claims, revise, chat); eval-only judge_answer, judge_relevancy and optimize_skill not counted"
+    },
+    {
+      "slot": "sizeB",
+      "value": "1",
+      "label": "tools",
+      "source": "core/llm.py MEMORY_TOOL: Claude's Memory Tool (view/create/str_replace/insert/delete/rename), run by services/memory.py"
+    },
+    {
+      "slot": "proof",
+      "value": "225",
+      "label": "tests",
+      "source": "pytest --collect-only: 214 (141 unit, 73 db; 13 of them live) + Vitest run: 8 + Playwright e2e/smoke.spec.ts: 1 + e2e-deployed/deployed.spec.ts: 2 (passed against the AWS stack in smoke run 46160456325)"
+    },
+    {
+      "slot": "cost",
+      "value": "~$0.05",
+      "label": "per question",
+      "source": "docs/eval-results.json tokens.by_task (2026-11-23, all-Opus run): answer $1.6932/91 + verify_claims $0.3562/29 + extract_claims $0.2622/29 + decompose/revise/classify $0.1423/30 = ~$0.045. Current Sonnet/Haiku tiers not re-measured",
+      "measured": true
+    },
+    {
+      "slot": "time",
+      "value": "~16 min",
+      "label": "to stand up",
+      "source": "GitHub Actions deploy job, run 46158481657 (2026-11-28): 16m23s from empty account (after bootstrap) to a seeded stack: ECR, image build and push, secrets, terraform apply (71 resources), web upload, ECS wait, seed. Destroy took ~7 min (run 46162945360)",
+      "measured": true
+    }
   ],
   "difficulty": {
-    "level": 4, "name": "Advanced",
+    "level": 4,
+    "name": "Advanced",
     "why": "Model-quality and data-safety constraints shape the architecture: a versioned clause store where an amendment changes only its clause, retrieval stages kept only where a benchmark proved them, Chain-of-Verification before answers ship, and PII tokenised before any model call (including streamed output and embeddings)."
   },
   "depth": {
-    "level": 3, "name": "Moderate",
+    "level": 3,
+    "name": "Moderate",
     "why": "Refusal guards, deterministic and idempotent chunk IDs, PII edge cases, auth and matter membership on every request, a Bedrock fallback and an eval token cap, each with tests. Short of Deep: no explicit timeouts on model calls, and streaming chat turns have no fallback or partial-failure handling."
   },
   "maturity": {
-    "level": 2, "name": "Dev / demo",
-    "why": "Reproducible setup, 223 tests, a scored 30-question eval and a measured eval cost meet Dev / demo. Hardened demo is blocked by model calls with no timeout set (the SDK default waits up to 10 minutes).",
+    "level": 2,
+    "name": "Dev / demo",
+    "why": "Reproducible setup, 225 tests, a scored 30-question eval, a measured eval cost and a deploy-smoke-destroy cycle run through the pipeline meet Dev / demo. Hardened demo is blocked by model calls with no timeout set (the SDK default waits up to 10 minutes).",
     "gates": [
-      { "level": 2, "gate": "Reproducible setup", "ok": true, "evidence": "Terraform (bootstrap + envs/full, provider lock files), docker-compose.yml, frontend/package-lock.json, commands in README 'Run it locally'. Python dependencies are floors only, not locked" },
-      { "level": 2, "gate": "Automated tests", "ok": true, "evidence": "214 pytest (LLM stubbed by FakeLLM except 13 live) + 8 Vitest + 1 Playwright" },
-      { "level": 2, "gate": "Documented teardown", "ok": true, "evidence": "docs/infra.md runbook; aws.yml destroy job runs destroy.ps1 then leftovers.ps1; docker compose down locally" },
-      { "level": 2, "gate": "Eval set", "ok": true, "evidence": "data/eval/golden.json (30 questions) scored live: docs/eval-results.json, accuracy 0.967, faithfulness 0.987" },
-      { "level": 2, "gate": "Measured cost per run", "ok": true, "evidence": "Eval run metered: 271 calls, 1.28M tokens, USD 2.93 (docs/eval-results.json tokens.total)" },
-      { "level": 3, "gate": "CI on every push", "ok": true, "evidence": ".github/workflows/ci.yml on pull_request and push to main: gitleaks, ruff, pytest against pgvector, tsc, Vitest, build, Playwright" },
-      { "level": 3, "gate": "Observability", "ok": true, "evidence": "LangSmith traces with release tags (core/tracing.py fails loudly); per-call log line with task, model and tokens; CloudWatch log group on AWS" },
-      { "level": 3, "gate": "Tracing with cost", "ok": true, "evidence": "core/usage.py sets usage_metadata with tokens and USD on every Claude span (on this branch, PR #5)" },
-      { "level": 3, "gate": "Timeouts and retries on model calls", "ok": false, "evidence": "SDK default 2 retries plus a tested Bedrock fallback for single calls, but no timeout is set on the Anthropic client (core/llm.py:130), so a hung call waits up to 10 minutes" },
-      { "level": 3, "gate": "Guardrails", "ok": true, "evidence": "Presidio PII redaction with token vault, refusal guard and min_relevance, CoVe claim checks, JSON-schema outputs for helper tasks" },
-      { "level": 4, "gate": "Multiple environments", "ok": false, "evidence": "Local plus one AWS stack (envs/full); no staging" },
-      { "level": 4, "gate": "Managed secrets", "ok": true, "evidence": "Secrets Manager app secret and RDS-managed DB secret injected by ECS; GitHub OIDC, no stored AWS keys" },
-      { "level": 4, "gate": "Runbook", "ok": true, "evidence": "docs/infra.md: deploy, smoke, add-user, destroy, leftovers, local debugging" },
-      { "level": 4, "gate": "Load tested", "ok": false, "evidence": "No load test" },
-      { "level": 4, "gate": "Evals in CI as a regression gate", "ok": false, "evidence": "Eval and live tests need keys and are excluded from CI (-m 'not live')" },
-      { "level": 4, "gate": "Prompt-injection tests", "ok": false, "evidence": "No tests feed injected instructions through contract text or questions" }
+      {
+        "level": 2,
+        "gate": "Reproducible setup",
+        "ok": true,
+        "evidence": "Terraform (bootstrap + envs/full, provider lock files) applied by the aws.yml pipeline on 2026-11-28; docker-compose.yml, frontend/package-lock.json, commands in README 'Run it locally'. Python dependencies are floors only, not locked"
+      },
+      {
+        "level": 2,
+        "gate": "Automated tests",
+        "ok": true,
+        "evidence": "214 pytest (LLM stubbed by FakeLLM except 13 live) + 8 Vitest + 1 Playwright local + 2 Playwright against the deployed site"
+      },
+      {
+        "level": 2,
+        "gate": "Documented teardown",
+        "ok": true,
+        "evidence": "docs/infra.md runbook; aws.yml destroy job ran 2026-11-28 (71 destroyed) and leftovers.ps1 checks nothing billable remains; docker compose down locally"
+      },
+      {
+        "level": 2,
+        "gate": "Eval set",
+        "ok": true,
+        "evidence": "data/eval/golden.json (30 questions) scored live: docs/eval-results.json, accuracy 0.967, faithfulness 0.987"
+      },
+      {
+        "level": 2,
+        "gate": "Measured cost per run",
+        "ok": true,
+        "evidence": "Eval run metered: 271 calls, 1.28M tokens, USD 2.93 (docs/eval-results.json tokens.total)"
+      },
+      {
+        "level": 3,
+        "gate": "CI on every push",
+        "ok": true,
+        "evidence": ".github/workflows/ci.yml on pull_request and push to main: gitleaks, ruff, pytest against pgvector, tsc, Vitest, build, Playwright"
+      },
+      {
+        "level": 3,
+        "gate": "Observability",
+        "ok": true,
+        "evidence": "LangSmith traces with release tags (core/tracing.py fails loudly); per-call log line with task, model and tokens; CloudWatch log group on AWS"
+      },
+      {
+        "level": 3,
+        "gate": "Tracing with cost",
+        "ok": true,
+        "evidence": "core/usage.py sets usage_metadata with tokens and USD on every Claude span"
+      },
+      {
+        "level": 3,
+        "gate": "Timeouts and retries on model calls",
+        "ok": false,
+        "evidence": "SDK default 2 retries plus a tested Bedrock fallback for single calls, but no timeout is set on the Anthropic client (core/llm.py:130), so a hung call waits up to 10 minutes"
+      },
+      {
+        "level": 3,
+        "gate": "Guardrails",
+        "ok": true,
+        "evidence": "Presidio PII redaction with token vault, refusal guard and min_relevance, CoVe claim checks, JSON-schema outputs for helper tasks"
+      },
+      {
+        "level": 4,
+        "gate": "Multiple environments",
+        "ok": false,
+        "evidence": "Local plus one AWS stack (envs/full); no staging"
+      },
+      {
+        "level": 4,
+        "gate": "Managed secrets",
+        "ok": true,
+        "evidence": "Secrets Manager app secret and RDS-managed DB secret injected by ECS; GitHub OIDC, no stored AWS keys"
+      },
+      {
+        "level": 4,
+        "gate": "Runbook",
+        "ok": true,
+        "evidence": "docs/infra.md: deploy, smoke, add-user, destroy, leftovers, local debugging"
+      },
+      {
+        "level": 4,
+        "gate": "Load tested",
+        "ok": false,
+        "evidence": "No load test"
+      },
+      {
+        "level": 4,
+        "gate": "Evals in CI as a regression gate",
+        "ok": false,
+        "evidence": "Eval and live tests need keys and are excluded from CI (-m 'not live')"
+      },
+      {
+        "level": 4,
+        "gate": "Prompt-injection tests",
+        "ok": false,
+        "evidence": "No tests feed injected instructions through contract text or questions"
+      }
     ]
   },
   "scope": {
     "summary": "9 agents · 1 tool · 19 endpoints · ~6.5k lines Python + ~1.2k front end · ~1.5k lines Terraform (71 resources)",
-    "why": "A RAG application with a web UI, deployable as a full AWS stack. Also ~2.4k lines of tests. Endpoints: 17 API routes + /me + /health. Resources from terraform plan of envs/full (bootstrap adds 11).",
-    "loc": { "app": 6488, "frontend": 1180, "tests": 2444, "infra": 1531 }
+    "why": "A RAG application with a web UI, deployed as a full AWS stack through the pipeline. Also ~2.4k lines of tests. Endpoints: 17 API routes + /me + /health. Resources from terraform plan of envs/full (bootstrap adds 11).",
+    "loc": {
+      "app": 6488,
+      "frontend": 1180,
+      "tests": 2444,
+      "infra": 1531
+    }
   },
   "cost_build": {
-    "summary": "~$0.05 per question · ~15 min to stand up (est.)",
-    "why": "Claude inference is the cost per question; the full eval run is USD 2.93. Running on AWS adds about USD 0.18 an hour (NAT, Fargate, ALB, Bedrock endpoint, RDS), estimated from list prices and not yet measured."
+    "summary": "~$0.05 per question · ~16 min to stand up",
+    "why": "Claude inference is the cost per question; the full eval run is USD 2.93. Running on AWS adds about USD 0.18 an hour (NAT, Fargate, ALB, Bedrock endpoint, RDS), estimated from list prices and not yet measured. Locally, docker compose build plus seeding is estimated at ~15 min (not timed)."
   },
   "optional": [
-    { "metric": "Data sensitivity", "value": "Synthetic contracts; PII redacted", "why": "Real use would hold confidential contracts and signatory names; names are tokenised before any model call and embeddings stay in AWS on the deployed stack." }
+    {
+      "metric": "Data sensitivity",
+      "value": "Synthetic contracts; PII redacted",
+      "why": "Real use would hold confidential contracts and signatory names; names are tokenised before any model call and embeddings stay in AWS on the deployed stack."
+    }
   ],
   "backlog": [
-    { "gap": "No timeout on model calls", "why": "A hung Claude call holds a request for up to 10 minutes instead of failing over to Bedrock quickly.", "blocks_level": 3 },
-    { "gap": "Python dependencies not locked", "why": "pyproject.toml has floors only, so a rebuild can pull a newer LangChain or Anthropic SDK and behave differently." },
-    { "gap": "Streaming chat has no fallback", "why": "An Anthropic outage fails every chat turn; the Bedrock fallback covers single calls only." },
-    { "gap": "Full AWS stack never deployed", "why": "The 71-resource plan, the deploy pipeline and the deployed-site smoke test are unproven until one deploy-smoke-destroy cycle runs." },
-    { "gap": "No evals in CI", "why": "A prompt or retrieval change can lower accuracy without any check failing." },
-    { "gap": "No prompt-injection tests", "why": "Instructions planted in an uploaded contract are not tested against." },
-    { "gap": "Eval cost measured on the all-Opus run", "why": "The per-question cost with the current Sonnet/Haiku/Opus split is unknown." }
+    {
+      "gap": "No timeout on model calls",
+      "why": "A hung Claude call holds a request for up to 10 minutes instead of failing over to Bedrock quickly.",
+      "blocks_level": 3
+    },
+    {
+      "gap": "Python dependencies not locked",
+      "why": "pyproject.toml has floors only, so a rebuild can pull a newer LangChain or Anthropic SDK and behave differently."
+    },
+    {
+      "gap": "Streaming chat has no fallback",
+      "why": "An Anthropic outage fails every chat turn; the Bedrock fallback covers single calls only."
+    },
+    {
+      "gap": "No evals in CI",
+      "why": "A prompt or retrieval change can lower accuracy without any check failing."
+    },
+    {
+      "gap": "No prompt-injection tests",
+      "why": "Instructions planted in an uploaded contract are not tested against."
+    },
+    {
+      "gap": "Eval cost measured on the all-Opus run",
+      "why": "The per-question cost with the current Sonnet/Haiku/Opus split is unknown."
+    }
   ]
 }
