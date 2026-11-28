@@ -19,7 +19,15 @@ $arn = aws ecs run-task --cluster $cluster --task-definition $family --launch-ty
     --network-configuration $network --overrides $overrides --query "tasks[0].taskArn" --output text
 if ($LASTEXITCODE -ne 0 -or -not $arn -or $arn -eq "None") { throw "run-task failed" }
 Write-Host "migration task started; waiting (embedding the library takes a few minutes)..."
-Invoke-Checked { aws ecs wait tasks-stopped --cluster $cluster --tasks $arn } "wait tasks-stopped"
+# The CLI waiter gives up after 10 minutes; seeding can take longer, so wait in rounds (40 min).
+for ($round = 1; $round -le 4; $round++) {
+    aws ecs wait tasks-stopped --cluster $cluster --tasks $arn
+    if ($LASTEXITCODE -eq 0) { break }
+    $status = aws ecs describe-tasks --cluster $cluster --tasks $arn --query "tasks[0].lastStatus" --output text
+    if ($status -eq "STOPPED") { break }
+    if ($round -eq 4) { throw "migration task still $status after 40 minutes" }
+    Write-Host "  task still $status (round $round of 4), waiting again..."
+}
 $code = aws ecs describe-tasks --cluster $cluster --tasks $arn --query "tasks[0].containers[0].exitCode" --output text
 if ($code -ne "0") {
     throw "migration task exited with $code - see CloudWatch log group $(Get-TfOutput $TfFull 'log_group')"

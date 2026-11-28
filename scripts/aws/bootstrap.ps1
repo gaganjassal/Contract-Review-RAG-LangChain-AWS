@@ -22,7 +22,7 @@ if ($LASTEXITCODE -eq 0 -and $oidc.use_immutable_subject -and $oidc.sub_claim_pr
     $env:TF_VAR_github_sub_prefix = $oidc.sub_claim_prefix
     Write-Host "GitHub uses immutable OIDC subjects for this repo; trusting both formats."
 }
-$approve = if ($AutoApprove) { @("-auto-approve") } else { @() }
+$approve = @(if ($AutoApprove) { "-auto-approve" }) # @(...) outside: an `if` unwraps a 1-item array, and splatting a string passes its characters
 Invoke-Checked { terraform -chdir="$TfBootstrap" apply -input=false @approve } "terraform apply (bootstrap)"
 Initialize-FullBackend
 Write-Host "Bootstrap done. Next: ./scripts/aws/github-secrets.ps1 sets the GitHub repository secrets"

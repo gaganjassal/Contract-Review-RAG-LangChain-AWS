@@ -18,7 +18,7 @@ try {
     } else {
         Initialize-FullBackend
     }
-    $save = if ($Out) { @("-out", $Out) } else { @() } # not -out=x.y: PowerShell splits it at the dot
+    $save = @(if ($Out) { "-out", $Out }) # not -out=x.y: PowerShell splits it at the dot
     Invoke-Checked { terraform -chdir="$TfFull" plan -input=false "-var=image_tag=$(Get-GitSha)" @save } "terraform plan"
 } finally {
     if ($Local) { Remove-Item $override -ErrorAction SilentlyContinue }
