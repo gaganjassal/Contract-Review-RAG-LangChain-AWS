@@ -6,6 +6,21 @@ A legal team holds hundreds of contracts and amendments. Answering *"what's our 
 
 ContractReview ingests contracts into a **versioned clause store**, finds the right clauses with **hybrid search and reranking**, answers with **`[doc N]` citations** that are **fact-checked before you see them**, and holds **multi-turn conversations per legal matter** that remember what you told it, even in a new session. Click any citation and the **original PDF opens with the clause highlighted**. No personal name ever reaches the model provider, and an **evaluation suite** measures what every retrieval stage is worth.
 
+<!-- project-metrics:start -->
+<!-- Generated from docs/metrics.json by the jassalcorp plugin (assess-metrics). Edit the JSON, then re-run. -->
+
+| Metric | Value | Why |
+|---|---|---|
+| **Difficulty** | Advanced (4/5) | Model-quality and data-safety constraints shape the architecture: a versioned clause store where an amendment changes only its clause, retrieval stages kept only where a benchmark proved them, Chain-of-Verification before answers ship, and PII tokenised before any model call (including streamed output and embeddings). |
+| **Depth** | Moderate (3/5) | Refusal guards, deterministic and idempotent chunk IDs, PII edge cases, auth and matter membership on every request, a Bedrock fallback and an eval token cap, each with tests. Short of Deep: no explicit timeouts on model calls, and streaming chat turns have no fallback or partial-failure handling. |
+| **Maturity** | Dev / demo (2/5) | Reproducible setup, 223 tests, a scored 30-question eval and a measured eval cost meet Dev / demo. Hardened demo is blocked by model calls with no timeout set (the SDK default waits up to 10 minutes). |
+| **Scope** | 9 agents · 1 tool · 19 endpoints · ~6.5k lines Python + ~1.2k front end · ~1.5k lines Terraform (71 resources) | A RAG application with a web UI, deployable as a full AWS stack. Also ~2.4k lines of tests. Endpoints: 17 API routes + /me + /health. Resources from terraform plan of envs/full (bootstrap adds 11). |
+| **Cost & build time** | ~$0.05 per question · ~15 min to stand up (est.) | Claude inference is the cost per question; the full eval run is USD 2.93. Running on AWS adds about USD 0.18 an hour (NAT, Fargate, ALB, Bedrock endpoint, RDS), estimated from list prices and not yet measured. |
+| **Data sensitivity** | Synthetic contracts; PII redacted | Real use would hold confidential contracts and signatory names; names are tokenised before any model call and embeddings stay in AWS on the deployed stack. |
+
+Type: LLM / agent app · Scored with [`docs/project-metrics.md`](docs/project-metrics.md) on 2026-11-28 at `90a57db`.
+<!-- project-metrics:end -->
+
 ## Status
 
 | Phase | Scope | State |
@@ -437,13 +452,25 @@ cd frontend; npx playwright test
 
 | Suite | What it proves | Needs |
 |---|---|---|
-| unit (98) | chunk IDs, splits, amendments, citations · RRF, BM25, clause merging · decomposition (incl. "which … or …"), multi-query, follow-up rewrite · 12 skill-router fixtures · CoVe · PII recognizers, token determinism, no false positives on contract words, streaming restore, redacting wrapper · tracing fails loudly and scrubs payloads · metrics with nDCG cross-checked against scikit-learn | nothing |
-| `db` (50) | versioned CRUD · hybrid retrieval, filters (vendor spelling-insensitive), rerank, parents, BM25 rebuild · Memory Tool · `/chat`, `/compare` · **no signatory name reaches the LLM or the stored history** · original files and clause history · eval runs through the API, one at a time; skill A/B and optimisation round | pgserver or `TEST_DATABASE_URL` |
+| unit (141) | chunk IDs, splits, amendments, citations · RRF, BM25, clause merging · decomposition (incl. "which … or …"), multi-query, follow-up rewrite · 12 skill-router fixtures · CoVe · PII recognizers, token determinism, no false positives on contract words, streaming restore, redacting wrapper · tracing fails loudly and scrubs payloads · metrics with nDCG cross-checked against scikit-learn | nothing |
+| `db` (60) | versioned CRUD · hybrid retrieval, filters (vendor spelling-insensitive), rerank, parents, BM25 rebuild · Memory Tool · `/chat`, `/compare` · **no signatory name reaches the LLM or the stored history** · original files and clause history · eval runs through the API, one at a time; skill A/B and optimisation round | pgserver or `TEST_DATABASE_URL` |
 | `live` (13) | Phase 1 smoke · identifiers · follow-ups · prompt cache · memory across sessions · `/compare` · eval gate: **hybrid + rerank beats vector-only on recall@5**, identifiers ranked first, decomposition completes comparisons | OpenAI + Anthropic keys |
 | Vitest (8) | citation markers become clickable chips (single, grouped, invalid, memory), Markdown tables keep their chips, SSE parsing across chunk boundaries | nothing |
 | Playwright (1) | upload a PDF → ask in chat → click the citation → the original PDF opens with the clause highlighted | runs its own offline backend |
 
 CI (GitHub Actions) runs gitleaks; backend lint and tests against a pgvector service container; frontend type-check, Vitest and build; and the Playwright smoke test. Tests never touch `DATABASE_URL`, so your dev data is safe.
+
+## Hardening backlog
+
+| Gap | Why it matters |
+|---|---|
+| No timeout on model calls | A hung Claude call holds a request for up to 10 minutes instead of failing over to Bedrock quickly. |
+| Python dependencies not locked | `pyproject.toml` has floors only, so a rebuild can pull a newer LangChain or Anthropic SDK and behave differently. |
+| Streaming chat has no fallback | An Anthropic outage fails every chat turn; the Bedrock fallback covers single calls only. |
+| Full AWS stack never deployed | The 71-resource plan, the deploy pipeline and the deployed-site smoke test are unproven until one deploy-smoke-destroy cycle runs. |
+| No evals in CI | A prompt or retrieval change can lower accuracy without any check failing. |
+| No prompt-injection tests | Instructions planted in an uploaded contract are not tested against. |
+| Eval cost measured on the all-Opus run | The per-question cost with the current Sonnet/Haiku/Opus split is unknown. |
 
 ## Synthetic data
 
