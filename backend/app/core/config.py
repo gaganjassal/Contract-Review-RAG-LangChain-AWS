@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -50,6 +50,13 @@ class Settings(BaseSettings):
     anthropic_effort: Effort = "medium"  # final answers
     anthropic_helper_effort: Effort = "low"  # rewrites, query generation, claim checks
     anthropic_max_tokens: int = 16000
+    # Limits on every Claude call (Anthropic API and the Bedrock fallback). Without them the SDK
+    # waits up to 10 minutes per attempt. The timeout is per attempt; for a streamed chat turn it
+    # is the longest wait for the next chunk. Retries cover connection errors, 408/409/429 and 5xx
+    # with backoff; once they are used up, an outage falls back to Bedrock (BEDROCK_FALLBACK).
+    anthropic_timeout_seconds: float = Field(default=120.0, gt=0)
+    anthropic_connect_timeout_seconds: float = Field(default=10.0, gt=0)
+    anthropic_max_retries: int = Field(default=2, ge=0, le=5)
     playbook_path: Path = REPO_ROOT / "data" / "playbook.md"
     golden_path: Path = REPO_ROOT / "data" / "eval" / "golden.json"
     # Hard cap on Claude tokens (input + output + cache) per evaluation run; 0 = no cap.
