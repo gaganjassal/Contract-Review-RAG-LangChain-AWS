@@ -388,7 +388,13 @@ To spend less: prompt caching already makes the ~6K-token playbook cost a twenti
 
 The deployed stack on AWS. Interactive versions with copy and export: [`docs/architecture.html`](docs/architecture.html) (light) and [`docs/architecture-dark.html`](docs/architecture-dark.html) (dark); the spec is [`docs/architecture.json`](docs/architecture.json).
 
-Inside the API, one request flows like this:
+### One chat turn, end to end
+
+<p align="center"><img src="docs/request-flow.png" alt="A lawyer's question goes to the API as POST /chat. The API loads the session history, rewrites a follow-up into a standalone question, runs hybrid pgvector and BM25 search with reranking, routes a skill pack, and Claude streams a cited answer that can read and write matter memory. A Chain-of-Verification step checks each claim, then citations are resolved and the turn is appended to Postgres. Every model call passes through PII redaction to Claude, with Bedrock as the fallback, and the browser receives the answer as server-sent events." width="900"></p>
+
+What happens to one question, step by step, in [`backend/app/agents/chat.py`](backend/app/agents/chat.py). The browser gets each stage as a server-sent event (`session`, `context`, `token`, `memory`, `verified`, `done`), so the answer appears while Claude is still writing. Interactive versions: [`docs/request-flow.html`](docs/request-flow.html) (light) and [`docs/request-flow-dark.html`](docs/request-flow-dark.html) (dark); the spec is [`docs/request-flow.json`](docs/request-flow.json).
+
+Every request (`/ask`, `/compare` and `/chat`) shares the same core pipeline:
 
 ```
    React app (Vite + TS)  ──/api──►  FastAPI          (nginx in Docker, Vite proxy in dev)
@@ -730,5 +736,5 @@ backend/tests/          unit · db · live · eval
 frontend/src/           pages (Library, Viewer, Chat, Compare, Eval) · components (CitedAnswer, PdfView) · api
 frontend/e2e/           Playwright smoke test
 data/                   generators + generated contracts, amendments, playbook, eval/golden.json
-docs/                   architecture diagram (.json spec, .png/.svg/.html), metrics.json, maturity.json, eval-results.md (+ .json), infra.md, screenshots/
+docs/                   architecture and request-flow diagrams (.json spec, .png/.svg/.html), metrics.json, maturity.json, eval-results.md (+ .json), infra.md, screenshots/
 ```
