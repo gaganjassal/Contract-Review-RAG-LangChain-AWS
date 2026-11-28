@@ -2,33 +2,49 @@
 .SYNOPSIS
   List anything from the "full" stack that still exists (should be nothing after destroy).
 .DESCRIPTION
-  Two independent checks:
-   1. the tag index: every resource Terraform created carries Project=contractreview, Stack=full
-   2. direct queries for the expensive-if-forgotten resources (NAT, Elastic IP, RDS, ALB, ECS,
-      CloudFront), which don't depend on tags or on the index being up to date
-  The tag index can list a just-deleted resource for a few minutes; re-run if only that fails.
+  Direct queries decide the result: everything that costs money while it exists (NAT gateway,
+  Elastic IP, VPC endpoints, RDS, ALB, ECS, CloudFront) plus the rest of the stack's top-level
+  resources (VPC, Cognito pool, secret, ECR repository, S3 buckets other than the state bucket).
+  Deleted NAT gateways and inactive ECS clusters/task definitions are ignored: AWS keeps their
+  records for a while and they cost nothing.
+  The tag index is printed as a hint only: it keeps listing deleted resources for a while, so it
+  can't prove anything is left.
 #>
 param([string]$Project = "contractreview")
 . "$PSScriptRoot/common.ps1"
+
+function Get-Found([scriptblock]$Query) {
+    # The CLI prints `null` when a list is absent (e.g. no CloudFront distributions at all), and
+    # piping $null into ForEach-Object runs once, so drop empty values before counting.
+    @(& $Query 2>$null | ConvertFrom-Json) | Where-Object { $_ }
+}
+
 $left = @()
+$checks = [ordered]@{
+    "NAT gateway"    = { aws ec2 describe-nat-gateways --filter "Name=tag:Project,Values=$Project" "Name=state,Values=pending,available,deleting" --query "NatGateways[].NatGatewayId" --output json }
+    "Elastic IP"     = { aws ec2 describe-addresses --filters "Name=tag:Project,Values=$Project" --query "Addresses[].AllocationId" --output json }
+    "VPC endpoint"   = { aws ec2 describe-vpc-endpoints --filters "Name=tag:Project,Values=$Project" --query "VpcEndpoints[?State!='deleted'].VpcEndpointId" --output json }
+    "VPC"            = { aws ec2 describe-vpcs --filters "Name=tag:Project,Values=$Project" --query "Vpcs[].VpcId" --output json }
+    "RDS"            = { aws rds describe-db-instances --query "DBInstances[?DBInstanceIdentifier=='$Project'].DBInstanceIdentifier" --output json }
+    "ALB"            = { aws elbv2 describe-load-balancers --query "LoadBalancers[?LoadBalancerName=='$Project'].LoadBalancerName" --output json }
+    "ECS cluster"    = { aws ecs describe-clusters --clusters $Project --query "clusters[?status=='ACTIVE'].clusterName" --output json }
+    "CloudFront"     = { aws cloudfront list-distributions --query "DistributionList.Items[?Comment=='$Project'].Id" --output json }
+    "Cognito pool"   = { aws cognito-idp list-user-pools --max-results 60 --query "UserPools[?starts_with(Name, '$Project')].Name" --output json }
+    "Secret"         = { aws secretsmanager list-secrets --query "SecretList[?starts_with(Name, '$Project/')].Name" --output json }
+    "ECR repository" = { aws ecr describe-repositories --query "repositories[?starts_with(repositoryName, '$Project')].repositoryName" --output json }
+    "S3 bucket"      = { aws s3api list-buckets --query "Buckets[?starts_with(Name, '$Project') && !contains(Name, 'tfstate')].Name" --output json }
+}
+foreach ($kind in $checks.Keys) {
+    $left += Get-Found $checks[$kind] | ForEach-Object { "${kind}: $_" }
+}
 
-$tagged = aws resourcegroupstaggingapi get-resources `
-    --tag-filters "Key=Project,Values=$Project" "Key=Stack,Values=full" `
-    --query "ResourceTagMappingList[].ResourceARN" --output json | ConvertFrom-Json
-$left += $tagged | ForEach-Object { "tagged: $_" }
-
-$nat = aws ec2 describe-nat-gateways --filter "Name=tag:Project,Values=$Project" "Name=state,Values=pending,available,deleting" --query "NatGateways[].NatGatewayId" --output json | ConvertFrom-Json
-$left += $nat | ForEach-Object { "NAT gateway: $_" }
-$eip = aws ec2 describe-addresses --filters "Name=tag:Project,Values=$Project" --query "Addresses[].AllocationId" --output json | ConvertFrom-Json
-$left += $eip | ForEach-Object { "Elastic IP: $_" }
-$rds = aws rds describe-db-instances --query "DBInstances[?DBInstanceIdentifier=='$Project'].DBInstanceIdentifier" --output json | ConvertFrom-Json
-$left += $rds | ForEach-Object { "RDS: $_" }
-$alb = aws elbv2 describe-load-balancers --query "LoadBalancers[?LoadBalancerName=='$Project'].LoadBalancerName" --output json 2>$null | ConvertFrom-Json
-$left += $alb | ForEach-Object { "ALB: $_" }
-$ecs = aws ecs describe-clusters --clusters $Project --query "clusters[?status=='ACTIVE'].clusterName" --output json | ConvertFrom-Json
-$left += $ecs | ForEach-Object { "ECS cluster: $_" }
-$cf = aws cloudfront list-distributions --query "DistributionList.Items[?Comment=='$Project'].Id" --output json | ConvertFrom-Json
-$left += $cf | ForEach-Object { "CloudFront: $_" }
+$tagged = Get-Found {
+    aws resourcegroupstaggingapi get-resources --tag-filters "Key=Project,Values=$Project" "Key=Stack,Values=full" `
+        --query "ResourceTagMappingList[].ResourceARN" --output json
+}
+if ($tagged) {
+    Write-Host "Tag index still lists $(@($tagged).Count) ARN(s); it lags behind deletions, so this is a hint only."
+}
 
 if ($left.Count -eq 0) {
     Write-Host "Nothing left from the '$Project' full stack."
