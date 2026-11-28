@@ -370,6 +370,29 @@ cd frontend; npx playwright test
 
 CI (GitHub Actions) runs gitleaks; backend lint and tests against a pgvector service container; frontend type-check, Vitest and build; and the Playwright smoke test. Tests never touch `DATABASE_URL`, so your dev data is safe.
 
+### Load test
+
+Locust drives the API with a realistic mix (`/ask`, `/compare`, library reads and streamed chat, with questions from the golden set) at 1, 5, 10 and 20 concurrent users, a minute each. By default it starts the offline server with the **real** retrieval, cross-encoder reranker, PII redaction and Postgres, and a scripted model, so it measures the application's own cost per request with no keys and no spend.
+
+```powershell
+.\.venv\Scripts\python -m pip install -c backend/requirements.lock -e "backend[load]"
+```
+
+```powershell
+.\.venv\Scripts\python backend\scripts\load_test.py
+```
+
+Results from 2026-11-28 (8-core PC, one API process; full tables in [`docs/load-results.md`](docs/load-results.md)):
+
+| Concurrent users | Requests/s | Failed | `/ask` p95 (without the model) | Library reads p95 |
+|---|---|---|---|---|
+| 1 | 0.4 | 0 | 1.1 s | 81 ms |
+| 5 | 1.6 | 0 | 3.3 s | 330 ms |
+| 10 | 2.5 | 0 | 5.6 s | 370 ms |
+| 20 | 2.2 | 0 | 16 s | 920 ms |
+
+Nothing failed, but one API process saturates at about 2.5 questions a second: the work is CPU-bound (reranker and PII detection). Targets, and what to change to meet them, are in [`docs/slo.md`](docs/slo.md). `--host <api>` with `LOAD_TOKEN` runs the same mix against a deployed stack, with real Claude calls (about USD 0.05 each).
+
 ## Cost
 
 | What | Cost | Notes |
@@ -711,6 +734,8 @@ An honest note: on questions phrased in normal language (e.g. *"What does the SC
 | Streaming chat has no fallback | An Anthropic outage fails every chat turn; the Bedrock fallback covers single calls only. |
 | No evals in CI | A prompt or retrieval change can lower accuracy without any check failing. |
 | No prompt-injection tests | Instructions planted in an uploaded contract are not tested against. |
+| One API process saturates at ~2.5 questions/s | The offline load test shows the app's own work per question (reranker, PII detection) going from 1.1 s to 16 s p95 between 1 and 20 users, before any model time; a 1-vCPU task saturates sooner. See [`docs/slo.md`](docs/slo.md). |
+| No load test with the real model | End-to-end latency under load, including Claude, hasn't been measured on the deployed stack. |
 | Eval cost measured on the all-Opus run | The per-question cost with the current Sonnet/Haiku/Opus split is unknown. |
 
 ## Synthetic data
@@ -725,10 +750,11 @@ backend/app/services/   loaders · chunking · store · retrieval (BM25, RRF, re
 backend/app/core/       config · llm (Anthropic SDK, FakeLLM, RedactingLLM) · embeddings · text · tracing
 backend/app/api/        documents · ask (/ask, /compare) · chat (/chat, /sessions, memory) · eval
 backend/app/eval/       metrics · runner (retrieval, answers, skill A/B) · report · store
-backend/scripts/        seed · demo_matter · retrieval_benchmark · run_eval · e2e_server
+backend/scripts/        seed · demo_matter · retrieval_benchmark · run_eval · e2e_server · load_test
+backend/loadtest/       locustfile (request mix for the load test)
 backend/tests/          unit · db · live · eval
 frontend/src/           pages (Library, Viewer, Chat, Compare, Eval) · components (CitedAnswer, PdfView) · api
 frontend/e2e/           Playwright smoke test
 data/                   generators + generated contracts, amendments, playbook, eval/golden.json
-docs/                   architecture diagram (.json spec, .png/.svg/.html), metrics.json, maturity.json, eval-results.md (+ .json), infra.md, screenshots/
+docs/                   architecture diagram (.json spec, .png/.svg/.html), metrics.json, maturity.json, eval-results.md (+ .json), load-results.md (+ .json), slo.md, infra.md, screenshots/
 ```

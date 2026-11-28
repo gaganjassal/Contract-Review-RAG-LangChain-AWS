@@ -2,6 +2,7 @@
 
     python scripts/e2e_server.py --port 8001           # empty library (Playwright uploads)
     python scripts/e2e_server.py --port 8001 --seed    # 40 contracts + 8 amendments loaded
+    python scripts/e2e_server.py --port 8001 --seed --realistic   # + reranker and PII redaction
 
 Embeddings are the offline hashing kind and answers are canned ("Per the clause [doc 1]."), but
 ingestion, versioning, retrieval, citations, the viewer and the eval endpoints are all real.
@@ -25,6 +26,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8001)
     ap.add_argument("--seed", action="store_true")
+    ap.add_argument(
+        "--realistic",
+        action="store_true",
+        help="run the CPU-heavy stages a deployed request runs (cross-encoder reranker, PII "
+        "redaction); only the model and embeddings stay fake. Used by the load test.",
+    )
     args = ap.parse_args()
 
     import pgserver
@@ -41,8 +48,8 @@ def main() -> None:
             database_url=server.get_uri(),
             llm_provider="fake",
             embeddings_provider="hashing",
-            reranker="none",
-            pii_redaction=False,
+            reranker="cross_encoder" if args.realistic else "none",
+            pii_redaction=args.realistic,
             verify_answers=False,
         )
         app = create_app(settings)
