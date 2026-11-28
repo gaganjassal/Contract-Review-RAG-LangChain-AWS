@@ -1,5 +1,95 @@
 # ContractReview — Contract Analysis & Legal Research Workbench
 
+**Cited answers about a whole contract library in seconds, every claim fact-checked against the clause it quotes. Questions that take a lawyer hours of reading get answered with a link to the exact wording, and no personal name ever reaches the model provider.**
+
+A contract-review workbench for an in-house legal team. It runs locally with Docker, or as a full AWS stack deployed and destroyed by a GitHub Actions pipeline: Python with FastAPI, LangChain and Claude on the back end, and a React app on the front end.
+
+## Contents
+
+- [Business case study](#business-case-study)
+- [Overview](#overview)
+- [Status](#status)
+- [See it working](#see-it-working)
+- [Architecture](#architecture)
+- [Concepts, explained](#concepts-explained)
+- [Run it locally](#run-it-locally)
+- [Tests](#tests)
+- [Hardening backlog](#hardening-backlog)
+- [Synthetic data](#synthetic-data)
+- [Repository layout](#repository-layout)
+
+## Business case study
+
+> Corvane Industries is a fictional company, and every contract in this repo is synthetic. The operating figures below are illustrative assumptions for a mid-sized company's legal team, not real data. The figures under **What the workbench delivers today** are measured.
+
+### Situation
+
+Corvane's legal team of **six lawyers** manages about **400 contracts**: master services agreements, NDAs and employment agreements, many changed by later amendments. Most of their week goes to three kinds of request:
+
+| Type | Example | Today |
+|---|---|---|
+| **Lookups** | "What's our liability cap with Northwind?" | Find the right contract, then the latest amendment, then the clause. **30–60 minutes.** |
+| **Comparisons** | "How do Blue Harbor's and Copperline's liability caps compare with our playbook?" | Read both contracts side by side and check the firm's playbook by hand. **Half a day.** |
+| **Matter questions** | "Remind me what we agreed about the Northwind renewal." | Notes are scattered across email and documents, so context is rebuilt every time. |
+
+Every answer has to **cite the exact clause**. When an amendment changes a clause, only that clause may change, and the old wording must stay on record. Contracts name employees and signatories, so personal data can't be sent to a third-party model provider as it is.
+
+### Task
+
+Build a working workbench that:
+
+1. **Answers questions about the whole library in plain language**, citing the clause behind every statement.
+2. **Never trusts an uncited or unsupported claim**: it checks each claim against its source, and says when the contracts don't answer the question.
+3. **Keeps a full version history**, so an amendment replaces only the clauses it names.
+4. **Compares parties against the firm's playbook** in one table.
+5. **Remembers each legal matter** across sessions, visible only to the matter's members.
+6. **Keeps personal data away from the model provider**, and proves every retrieval stage is worth its cost with measurements.
+
+### Action
+
+- **A versioned clause store.** Contracts in PDF, DOCX or Markdown are split at clause headings. Each chunk gets a stable, versioned ID (`MSA-SKYLARK-001::v2::c0`), so an amendment supersedes only the clauses it names and the earlier wording stays queryable.
+- **Hybrid search, kept only where measured.** Vector and keyword (BM25) search are fused, then a cross-encoder reranks the shortlist. A benchmark showed vector search alone misses identifiers such as escrow reference `3165`; with reranking, all 9 identifier queries rank the right contract first.
+- **Cited, fact-checked answers.** Claude answers from numbered excerpts. Every `[doc N]` maps back to a clause, and a Chain-of-Verification step checks each claim against its excerpt and rewrites the answer if a claim isn't supported.
+- **Comparisons and the playbook.** A comparison question is split into one sub-question per party, each searched separately, and answered as one cited table assessed against the firm's playbook.
+- **Matter memory.** With Claude's Memory Tool, the model decides what to remember about a matter. The notes carry over to new sessions, and only the matter's members can open them.
+- **Personal data stays home.** Microsoft Presidio replaces names, emails and phone numbers with tokens before any model call, and swaps them back in the answer, even mid-stream.
+- **Measured, deployable and disposable.** A 30-question golden set scores retrieval and answer quality with token-level cost. Terraform builds a 71-resource AWS stack (CloudFront, Cognito, ECS Fargate, RDS with pgvector, Bedrock) that a GitHub Actions pipeline deploys, smoke-tests and destroys.
+
+### Result
+
+**What the workbench delivers today (measured)**
+
+- **97% answer accuracy** (29 of 30 golden questions) and **99% faithfulness**: claims supported by the clauses they cite.
+- **Retrieval:** the right clause ranked first for **85%** of questions, and in the top 5 for **100%**, up from 65% and 87% with vector search alone.
+- **About $0.05 per question** in model costs. A full evaluation run of 271 Claude calls costs about $3.
+- **Exactly the 23 real people** in the library are replaced by tokens before any model call, and no common contract words are mistaken for names.
+- **Deployed in ~16 minutes** by the pipeline (after a one-time bootstrap of the state bucket and deploy roles); smoke-tested in a real browser, then destroyed with nothing billable left behind.
+- **225 automated tests**, including upload → ask → click the citation → see the clause highlighted in the original PDF.
+
+**Projected business impact (targets to confirm in a pilot)**
+
+| Metric | Today | Target |
+|---|---|---|
+| Clause lookup | 30–60 minutes | **Under a minute**, with the citation one click away |
+| Two-party comparison against the playbook | Half a day | **Minutes** for a cited first draft a lawyer reviews |
+| Lawyer time on routine lookups and comparisons | most of the week | **Cut by half or more** |
+| Personal data sent to the model provider | — | **None**: names are tokenised before every call |
+| Model cost per question | — | **About $0.05** (measured) |
+
+This frees lawyers for negotiation and judgement calls, with every answer still traceable to the wording that supports it.
+
+### Lessons learned and next steps
+
+- **Measure every retrieval stage.** Keyword search on its own made results slightly *worse*; it only paid off once the reranker could re-sort what it found. Fusion weights and reranking depth were both changed because of the benchmark.
+- **Give the fact-checker the context a lawyer has.** The first version of the checker flagged 8 claims, but only 1 was a real error: it didn't know Corvane is "the Customer". After that fix it flagged 2 of 77 claims, both genuine.
+- **Test PII redaction against real wording.** The off-the-shelf name detector tagged "Deliverables" and "Financial Controller" as people. Name-shaped filtering and a list of known signatories fixed it.
+- **Make observability fail loudly.** Tracing silently recorded nothing at first, and LangChain's own spans leaked names. The app now refuses to start with a bad tracing key, and every span is scrubbed.
+- **Before production:** set timeouts on model calls, pin Python dependencies, add rate limiting, alarms and a narrower deploy role (see the [Hardening backlog](#hardening-backlog)), then run a pilot to measure the targets above.
+
+---
+
+## Overview
+
 > **Stack:** Python 3.12 · FastAPI · LangChain LCEL · Anthropic Claude · PostgreSQL + pgvector · BM25 · cross-encoder reranking · Presidio · LangSmith · React + Vite + TypeScript · Docker · Terraform on AWS (ECS Fargate, RDS, CloudFront, Cognito, Bedrock)
 
 A legal team holds hundreds of contracts and amendments. Answering *"what's our indemnity cap with vendor X, and how does it compare to vendor Y?"* means hours of reading, and the answer has to **cite the exact clause**. When an amendment changes a clause, **only that clause** may change, and the old wording must stay on record.
@@ -53,7 +143,7 @@ Not applicable: ML model. Scored with [docs/project-maturity.md](docs/project-ma
 | 1. Foundation, ingestion & cited RAG | Loaders, clause-aware chunking, versioned pgvector store, LCEL `/ask` with citations + refusal guard | ✅ merged |
 | 2. Advanced retrieval & context engineering | Hybrid BM25 + vector, cross-encoder rerank, parent clauses, multi-query, decomposition, CoVe, conversational RAG, prompt caching, Memory Tool, context management, skill packs | ✅ merged |
 | **3. Web frontend, PII safety & RAG eval** | React app (library, PDF viewer with clause highlight, streaming chat, compare, eval dashboard), Presidio PII redaction with a token vault, LangSmith tracing with release tags, golden-set RAG evaluation, skill A/B | ✅ merged |
-| **4. AWS full deployment** | Terraform: VPC, ECS Fargate, RDS pgvector, S3, CloudFront, Cognito, Bedrock; sign-in with contract editors and matter membership; GitHub OIDC deploy; one-command deploy → demo → destroy | ✅ this PR |
+| **4. AWS full deployment** | Terraform: VPC, ECS Fargate, RDS pgvector, S3, CloudFront, Cognito, Bedrock; sign-in with contract editors and matter membership; GitHub OIDC deploy; one-command deploy → demo → destroy | ✅ merged; deployed, smoke-tested and destroyed through the pipeline |
 
 ## See it working
 
