@@ -222,18 +222,18 @@ Open the app at http://localhost:8080 (nginx serves the React build and forwards
 
 ### Option B — no Docker (Windows-friendly)
 
-`pgserver` (a dev dependency) runs a local PostgreSQL + pgvector from pip:
+`pgserver` (a dev dependency) runs a local PostgreSQL + pgvector from pip. `-c backend/requirements.lock` installs the exact versions CI and the Docker image use:
 
 ```powershell
 py -3.12 -m venv .venv
 ```
 
 ```powershell
-.\.venv\Scripts\python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.\.venv\Scripts\python -m pip install -c backend/requirements.lock torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 ```
 
 ```powershell
-.\.venv\Scripts\python -m pip install -e "backend[dev,rerank]"
+.\.venv\Scripts\python -m pip install -c backend/requirements.lock -e "backend[dev,rerank]"
 ```
 
 ```powershell
@@ -431,6 +431,7 @@ Inside the API, one request flows like this:
 | Recognise more kinds of personal data | [`backend/app/services/pii.py`](backend/app/services/pii.py) |
 | Add an endpoint | a router in [`backend/app/api/`](backend/app/api), included in [`main.py`](backend/app/main.py) |
 | Add a screen to the web app | [`frontend/src/pages`](frontend/src/pages), routed in [`App.tsx`](frontend/src/App.tsx) |
+| Upgrade or add a Python dependency | edit [`backend/pyproject.toml`](backend/pyproject.toml), then regenerate [`backend/requirements.lock`](backend/requirements.lock) with the command at the top of `pyproject.toml`'s optional dependencies; CI fails if the two disagree |
 | Add evaluation questions | [`data/build_golden_set.py`](data/build_golden_set.py) |
 | Change model prices in the cost report | [`backend/app/core/usage.py`](backend/app/core/usage.py) |
 | Change the AWS stack | [`infra/terraform/envs/full/main.tf`](infra/terraform/envs/full/main.tf) and its [`modules`](infra/terraform/modules) |
@@ -707,7 +708,6 @@ An honest note: on questions phrased in normal language (e.g. *"What does the SC
 
 | Gap | Why it matters |
 |---|---|
-| Python dependencies not locked | `pyproject.toml` has floors only, so a rebuild can pull a newer LangChain or Anthropic SDK and behave differently. |
 | Streaming chat has no fallback | An Anthropic outage fails every chat turn; the Bedrock fallback covers single calls only. |
 | No evals in CI | A prompt or retrieval change can lower accuracy without any check failing. |
 | No prompt-injection tests | Instructions planted in an uploaded contract are not tested against. |
