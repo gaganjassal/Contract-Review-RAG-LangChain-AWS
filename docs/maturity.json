@@ -1,0 +1,328 @@
+{
+  "schema": "project-maturity/v1",
+  "repo": "gaganjassal/Contract-Review-RAG-LangChain-AWS",
+  "assessed": "2026-11-28",
+  "commit": "84443ab",
+  "primary": "llm",
+  "summary": "A cited-RAG contract workbench that installs from a clean clone, passes its offline tests and has run a full deploy, smoke test and destroy on AWS, held back by no timeout on model calls, unpinned Python dependencies, an admin-level deploy role and a personal email in commit identities.",
+  "areas": {
+    "works": {
+      "applies": true,
+      "gates": {
+        "works.readme-setup": {
+          "ok": true,
+          "how": "ran",
+          "evidence": "Fresh clone, README Option B on Windows: py -3.12 -m venv, CPU torch, pip install -e backend[dev,rerank] all exit 0 in 6 min; app imports"
+        },
+        "works.entry-point": {
+          "ok": true,
+          "how": "ran",
+          "evidence": "backend/scripts/e2e_server.py --port 8765 --seed (README, offline): /health 200 with database ok; POST /ask returned a cited answer [doc 1]"
+        },
+        "works.tests-pass": {
+          "ok": true,
+          "how": "ran",
+          "evidence": "pytest -m 'not live': 195 passed, 6 skipped (by design), 13 live deselected; Vitest 8 passed; tsc -b clean"
+        },
+        "works.demo-output": {
+          "ok": true,
+          "how": "user-ran",
+          "evidence": "Deployed demo path, smoke run 46160456325 (2026-11-28): upload a contract, ask -> answer cites the new contract, citation click loads clauses and the original file, plus 2 Playwright tests in a browser; all passed"
+        },
+        "works.clean-env": {
+          "ok": true,
+          "how": "static",
+          "evidence": ".github/workflows/ci.yml installs from scratch on ubuntu (backend, frontend, e2e with pgserver); backend/Dockerfile built and deployed by aws.yml"
+        },
+        "works.limits": {
+          "ok": true,
+          "how": "static",
+          "evidence": "README 'Hardening backlog' lists the known gaps"
+        },
+        "works.real-use": {
+          "ok": false,
+          "how": "missing",
+          "evidence": "No load test, SLO or usage record"
+        }
+      }
+    },
+    "quality": {
+      "applies": true,
+      "gates": {
+        "quality.tests": {
+          "ok": true,
+          "how": "static",
+          "evidence": "214 pytest (141 unit, 73 db) + 8 Vitest + 1 Playwright local + 2 Playwright against the deployed site"
+        },
+        "quality.pinned": {
+          "ok": false,
+          "how": "static",
+          "evidence": "frontend/package-lock.json and Terraform lock files pin, but backend/pyproject.toml has floors only (fastapi>=0.115, anthropic>=0.70, ...) and no lockfile"
+        },
+        "quality.ci": {
+          "ok": true,
+          "how": "static",
+          "evidence": ".github/workflows/ci.yml on pull_request and push to main: gitleaks, ruff, pytest against pgvector, tsc, Vitest, build, Playwright, terraform validate, tflint, checkov"
+        },
+        "quality.lint": {
+          "ok": true,
+          "how": "ran",
+          "evidence": "ruff check: all passed; ruff format --check: 75 files formatted; tsc -b clean"
+        }
+      }
+    },
+    "security": {
+      "applies": true,
+      "gates": {
+        "security.prepublish": {
+          "ok": false,
+          "how": "ran",
+          "evidence": "prepublish-scan 2026-11-28 with the account ID, the owner's email and the CloudFront host as terms: no account IDs, keys, local paths or real emails in files or history; all 7 email findings are test fixtures or placeholders; images and PDFs clean. Fails on commit identities: 27 commits are authored with a personal live.com address (rewrite to the noreply address to pass)"
+        },
+        "security.gitignore": {
+          "ok": true,
+          "how": "static",
+          "evidence": ".gitignore covers .env, .env.*, *.tfstate, *.tfvars, backend.hcl, .pgdata"
+        },
+        "security.secrets": {
+          "ok": true,
+          "how": "static",
+          "evidence": "pydantic-settings from env / .env; on AWS from Secrets Manager and the RDS-managed secret injected by ECS; GitHub OIDC, no stored AWS keys; gitleaks in CI"
+        },
+        "security.least-privilege": {
+          "ok": false,
+          "how": "static",
+          "evidence": "infra/terraform/bootstrap/main.tf:185 attaches AdministratorAccess to the GitHub deploy role; app task role is scoped"
+        }
+      }
+    },
+    "infra": {
+      "applies": true,
+      "gates": {
+        "infra.iac-all": {
+          "ok": true,
+          "how": "static",
+          "evidence": "Terraform bootstrap (state bucket, OIDC provider or data lookup, plan/deploy roles) + envs/full (71 resources); only the Cognito admin user is created by a script, as data"
+        },
+        "infra.plan": {
+          "ok": true,
+          "how": "ran",
+          "evidence": "terraform init -backend=false + validate clean for bootstrap and envs/full on a clean clone; plan and apply of 71 resources ran in the aws.yml pipeline (run 46158481657, user-started)"
+        },
+        "infra.teardown": {
+          "ok": true,
+          "how": "user-ran",
+          "evidence": "aws.yml destroy run 46162945360: 71 destroyed; direct AWS queries then found nothing billable left (docs/infra.md runbook)"
+        },
+        "infra.state": {
+          "ok": true,
+          "how": "static",
+          "evidence": "S3 backend with use_lockfile = true (envs/full/versions.tf:18), bucket from bootstrap"
+        },
+        "infra.alarms": {
+          "ok": false,
+          "how": "static",
+          "evidence": "No aws_cloudwatch_metric_alarm: 5xx, unhealthy targets or task failures alert nobody"
+        },
+        "infra.retries": {
+          "ok": false,
+          "how": "static",
+          "evidence": "Evaluation runs in an in-process background task with no queue, retry or DLQ; a task restart loses the run"
+        }
+      }
+    },
+    "llm": {
+      "applies": true,
+      "gates": {
+        "llm.eval-set": {
+          "ok": true,
+          "how": "static",
+          "evidence": "data/eval/golden.json (30 questions) scored with real models: docs/eval-results.json, accuracy 0.967, faithfulness 0.987"
+        },
+        "llm.cost": {
+          "ok": true,
+          "how": "static",
+          "evidence": "Eval run metered: 271 calls, 1.28M tokens, USD 2.93 (docs/eval-results.json tokens.total), ~USD 0.05 per question"
+        },
+        "llm.tracing": {
+          "ok": true,
+          "how": "static",
+          "evidence": "core/usage.py sets usage_metadata with tokens and USD on every Claude span in LangSmith; per-call log line with task, model and tokens"
+        },
+        "llm.timeouts": {
+          "ok": false,
+          "how": "static",
+          "evidence": "SDK default 2 retries and a tested Bedrock fallback for single calls, but no timeout on the Anthropic client (core/llm.py:130): a hung call waits up to 10 minutes"
+        },
+        "llm.guardrails": {
+          "ok": true,
+          "how": "static",
+          "evidence": "Presidio PII redaction with a token vault on input and streamed output, refusal guard with min_relevance, CoVe claim checks, JSON-schema helper outputs"
+        }
+      }
+    },
+    "ml": {
+      "applies": false,
+      "why": "No model is trained; retrieval uses pretrained embeddings and a pretrained cross-encoder."
+    },
+    "app": {
+      "applies": true,
+      "gates": {
+        "app.validation": {
+          "ok": true,
+          "how": "static",
+          "evidence": "Pydantic request models with lengths, ranges and patterns (api/ask.py, chat.py, eval.py); uploads limited to 10 MB and supported types (api/documents.py)"
+        },
+        "app.errors": {
+          "ok": true,
+          "how": "static",
+          "evidence": "HTTPException with plain messages (403/404/409/413/415/422); unhandled errors return FastAPI's generic 500 without a trace; 404s stay JSON behind CloudFront (smoke check)"
+        },
+        "app.auth": {
+          "ok": false,
+          "how": "static",
+          "evidence": "Cognito sign-in, editor group and matter membership on every request, but no rate limiting (no WAF or limiter), so a signed-in user can run up model costs"
+        },
+        "app.error-tracking": {
+          "ok": false,
+          "how": "static",
+          "evidence": "Errors only reach CloudWatch logs; no error tracker or alert"
+        }
+      }
+    },
+    "data": {
+      "applies": true,
+      "gates": {
+        "data.schema": {
+          "ok": false,
+          "how": "static",
+          "evidence": "README names the tables, but columns and keys are only in the CREATE TABLE statements (core/store.py, services/conversations.py); a schema doc would pass"
+        },
+        "data.sample": {
+          "ok": true,
+          "how": "static",
+          "evidence": "data/contracts: 40 synthetic contracts and amendments (.md/.pdf/.docx); data/eval/golden.json"
+        },
+        "data.migrations": {
+          "ok": false,
+          "how": "static",
+          "evidence": "scripts/migrate.py runs idempotent CREATE TABLE IF NOT EXISTS; no versioned migrations"
+        },
+        "data.validation": {
+          "ok": true,
+          "how": "static",
+          "evidence": "Loaders reject unsupported types (415), contract header fields are checked (422), amendments must target a known contract (404)"
+        }
+      }
+    }
+  },
+  "result": {
+    "areas": {
+      "works": {
+        "level": 4,
+        "weight": 2,
+        "share": 0.2,
+        "blocked_by": [
+          "Measured in real use: load test, SLO or usage record"
+        ]
+      },
+      "quality": {
+        "level": 1,
+        "weight": 1,
+        "share": 0.1,
+        "blocked_by": [
+          "Dependencies pinned (lockfile or exact versions)"
+        ]
+      },
+      "security": {
+        "level": 1,
+        "weight": 1,
+        "share": 0.1,
+        "blocked_by": [
+          "prepublish-scan clean: no secrets, account IDs or local paths in files or history"
+        ]
+      },
+      "infra": {
+        "level": 2,
+        "weight": 1,
+        "share": 0.1,
+        "blocked_by": [
+          "Alarms on the failure signals",
+          "Retries and a DLQ on async paths"
+        ]
+      },
+      "llm": {
+        "level": 2,
+        "weight": 3,
+        "share": 0.3,
+        "blocked_by": [
+          "Timeouts and retries around model calls"
+        ]
+      },
+      "app": {
+        "level": 2,
+        "weight": 1,
+        "share": 0.1,
+        "blocked_by": [
+          "Auth and rate limiting",
+          "Error tracking"
+        ]
+      },
+      "data": {
+        "level": 1,
+        "weight": 1,
+        "share": 0.1,
+        "blocked_by": [
+          "Schema documented"
+        ]
+      }
+    },
+    "weighted": 2.1,
+    "capped_by_works": false,
+    "overall": 2.1,
+    "level": 2,
+    "name": "Dev / demo",
+    "next_steps": [
+      {
+        "area": "llm",
+        "to_level": 3,
+        "gates": [
+          "Timeouts and retries around model calls"
+        ],
+        "gain": 0.3
+      },
+      {
+        "area": "works",
+        "to_level": 5,
+        "gates": [
+          "Measured in real use: load test, SLO or usage record"
+        ],
+        "gain": 0.2
+      },
+      {
+        "area": "quality",
+        "to_level": 2,
+        "gates": [
+          "Dependencies pinned (lockfile or exact versions)"
+        ],
+        "gain": 0.1
+      },
+      {
+        "area": "security",
+        "to_level": 2,
+        "gates": [
+          "prepublish-scan clean: no secrets, account IDs or local paths in files or history"
+        ],
+        "gain": 0.1
+      },
+      {
+        "area": "data",
+        "to_level": 2,
+        "gates": [
+          "Schema documented"
+        ],
+        "gain": 0.1
+      }
+    ]
+  }
+}

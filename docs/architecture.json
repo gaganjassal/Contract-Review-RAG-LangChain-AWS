@@ -1,0 +1,58 @@
+{
+  "title": "ContractReview on AWS",
+  "subtitle": "Cited contract answers: CloudFront + Cognito in front, a FastAPI RAG service on Fargate, pgvector on RDS, Claude with a Bedrock fallback.",
+  "aria": "A lawyer signs in with Cognito and opens the React app through CloudFront, which serves it from S3 and forwards /api calls to an ALB in front of a FastAPI service on ECS Fargate. The service searches clauses in RDS PostgreSQL with pgvector, keeps contract files in S3, embeds with Bedrock Titan, answers with Claude (Bedrock as fallback) and sends traces to LangSmith; GitHub Actions pushes the image to ECR.",
+  "theme": "light",
+  "client": {"label": "CLIENT SIDE", "right": 136},
+  "boundaries": [
+    {"x": 180, "y": 4, "w": 456, "h": 356, "label": "AWS us-east-1", "style": "region"},
+    {"x": 648, "y": 4, "w": 132, "h": 356, "label": "EXTERNAL SAAS", "style": "region"}
+  ],
+  "cards": [
+    {"x": 4, "y": 120, "icon": "user", "title": "Lawyer's browser", "lines": ["React SPA", "ID token on every call"]},
+    {"x": 4, "y": 268, "icon": "documents", "title": "Contracts", "lines": ["PDF, DOCX, Markdown", "+ amendments"]},
+
+    {"x": 196, "y": 28, "w": 112, "icon": "aws:cognito", "title": "Cognito", "lines": ["user pool + PKCE", "contract-editors"], "lock": true},
+    {"x": 352, "y": 28, "w": 120, "icon": "aws:bedrock", "title": "Bedrock", "lines": ["Titan v2 embeddings", "Claude fallback"]},
+    {"x": 496, "y": 28, "w": 132, "icon": "aws:ecr", "title": "ECR", "lines": ["API image", "tagged by commit"]},
+
+    {"x": 196, "y": 120, "w": 112, "icon": "aws:cloudfront", "title": "CloudFront", "lines": ["HTTPS, SPA routes", "/api/* to the ALB"]},
+    {"x": 352, "y": 120, "w": 120, "icon": "aws:elb", "title": "ALB", "lines": ["CloudFront IPs +", "secret header only"], "lock": true},
+    {"x": 496, "y": 120, "w": 132, "h": 91, "icon": "aws:fargate", "title": "ECS Fargate API", "lines": ["FastAPI + LCEL RAG", "hybrid search, rerank", "CoVe, PII redaction"], "footer": "1-2 tasks, 4 GB"},
+
+    {"x": 196, "y": 268, "w": 112, "icon": "aws:s3", "title": "S3 (2 buckets)", "lines": ["web app (OAC)", "contracts, versioned"]},
+    {"x": 352, "y": 268, "w": 120, "icon": "aws:secrets-manager", "title": "Secrets Mgr", "lines": ["API keys", "DB password (RDS)"], "lock": true},
+    {"x": 496, "y": 268, "w": 132, "icon": "aws:rds", "title": "RDS Postgres", "lines": ["16 + pgvector", "versioned clauses, TLS"], "lock": true},
+
+    {"x": 656, "y": 28, "w": 116, "icon": "git-repo", "title": "GitHub Actions", "lines": ["OIDC, no AWS keys", "plan, deploy, smoke"]},
+    {"x": 656, "y": 120, "w": 116, "icon": "chat", "kind": "ai", "title": "Anthropic API", "lines": ["Claude Sonnet,", "Haiku and Opus"]},
+    {"x": 656, "y": 268, "w": 116, "icon": "metrics", "title": "LangSmith", "lines": ["traces, tokens", "and USD per call"]}
+  ],
+  "arrows": [
+    {"d": "M100,118 L100,62 L194,62", "label": "sign-in (PKCE)", "at": [140, 57]},
+    {"d": "M136,154 L194,154", "label": "HTTPS", "at": [158, 149]},
+    {"d": "M70,266 L70,190", "label": "upload", "at": [76, 232], "anchor": "start"},
+    {"d": "M308,154 L350,154", "label": "/api/*", "at": [329, 149]},
+    {"d": "M230,190 L230,266", "label": "web app", "at": [224, 232], "anchor": "end"},
+    {"d": "M472,154 L494,154"},
+    {"d": "M520,118 L520,108 L412,108 L412,98"},
+    {"d": "M600,98 L600,118", "dashed": true},
+    {"d": "M654,62 L630,62"},
+    {"d": "M630,154 L654,154"},
+    {"d": "M630,190 L642,190 L642,302 L654,302"},
+    {"d": "M580,213 L580,266"},
+    {"d": "M510,213 L510,228 L270,228 L270,266", "label": "contract files", "at": [390, 223]},
+    {"d": "M540,213 L540,248 L412,248 L412,266", "dashed": true}
+  ],
+  "kind_labels": {"ai": "AI", "generic": "Client", "management": "Tracing", "code": "CI/CD", "networking": "Network"},
+  "legend": {
+    "kinds": ["generic", "data", "networking", "compute", "database", "ai", "security", "code", "management"],
+    "lines": {"solid": "data path", "dashed": "image / secrets"}
+  },
+  "cards_below": [
+    {"kind": "networking", "title": "Request path", "items": ["Cognito sign-in, then CloudFront over HTTPS", "/api/* to an ALB that only accepts CloudFront", "The API checks the token and matter membership"]},
+    {"kind": "ai", "title": "Answer path", "items": ["Hybrid BM25 + pgvector search, cross-encoder rerank", "Claude answers with [doc N] citations, fact-checked", "Names tokenised before any model call"]},
+    {"kind": "security", "title": "Security and cost", "items": ["Keys in Secrets Manager; GitHub signs in with OIDC", "Private subnets, TLS to RDS, versioned S3", "About USD 0.18/hour while up; destroyed after demos"]}
+  ],
+  "footer": "ContractReview • 9 AWS services + Anthropic, LangSmith, GitHub • Terraform, 71 resources • synthetic contracts"
+}
