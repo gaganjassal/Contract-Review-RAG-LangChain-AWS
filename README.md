@@ -361,7 +361,7 @@ cd frontend; npx playwright test
 
 | Suite | What it proves | Needs |
 |---|---|---|
-| unit (141) | chunk IDs, splits, amendments, citations · RRF, BM25, clause merging · decomposition (incl. "which … or …"), multi-query, follow-up rewrite · 12 skill-router fixtures · CoVe · PII recognizers, token determinism, no false positives on contract words, streaming restore, redacting wrapper · tracing fails loudly and scrubs payloads · metrics with nDCG cross-checked against scikit-learn | nothing |
+| unit (146) | chunk IDs, splits, amendments, citations · Claude client timeouts, retries and Bedrock fallback · RRF, BM25, clause merging · decomposition (incl. "which … or …"), multi-query, follow-up rewrite · 12 skill-router fixtures · CoVe · PII recognizers, token determinism, no false positives on contract words, streaming restore, redacting wrapper · tracing fails loudly and scrubs payloads · metrics with nDCG cross-checked against scikit-learn | nothing |
 | `db` (60) | versioned CRUD · hybrid retrieval, filters (vendor spelling-insensitive), rerank, parents, BM25 rebuild · Memory Tool · `/chat`, `/compare` · **no signatory name reaches the LLM or the stored history** · original files and clause history · eval runs through the API, one at a time; skill A/B and optimisation round | pgserver or `TEST_DATABASE_URL` |
 | `live` (13) | Phase 1 smoke · identifiers · follow-ups · prompt cache · memory across sessions · `/compare` · eval gate: **hybrid + rerank beats vector-only on recall@5**, identifiers ranked first, decomposition completes comparisons | OpenAI + Anthropic keys |
 | Vitest (8) | citation markers become clickable chips (single, grouped, invalid, memory), Markdown tables keep their chips, SSE parsing across chunk boundaries | nothing |
@@ -425,6 +425,7 @@ Inside the API, one request flows like this:
 | Change review rules for a contract type | skill packs in [`backend/app/agents/skills.py`](backend/app/agents/skills.py) |
 | Change how answers are worded or cited | [`backend/app/agents/prompts.py`](backend/app/agents/prompts.py) |
 | Move one task to a different Claude model | `ANTHROPIC_TASK_MODELS` in `.env`, e.g. `{"verify_claims": "claude-sonnet-5-5"}` |
+| Change how long a Claude call may take, or how often it retries | `ANTHROPIC_TIMEOUT_SECONDS`, `ANTHROPIC_CONNECT_TIMEOUT_SECONDS`, `ANTHROPIC_MAX_RETRIES` in `.env` |
 | Tune retrieval (weights, k, reranker, relevance floor) | `VECTOR_WEIGHT`, `RETRIEVAL_K`, `RERANKER`, `MIN_RELEVANCE` in `.env`; code in [`retrieval.py`](backend/app/services/retrieval.py) |
 | Support another file type | [`backend/app/services/loaders.py`](backend/app/services/loaders.py) |
 | Recognise more kinds of personal data | [`backend/app/services/pii.py`](backend/app/services/pii.py) |
@@ -686,7 +687,8 @@ An honest note: on questions phrased in normal language (e.g. *"What does the SC
 |---|---|---|---|
 | Original files | Postgres `BYTEA` | S3 (`FILE_STORE=s3`) | [`files.py`](backend/app/services/files.py) |
 | Embeddings | OpenAI | Titan v2 through a VPC endpoint | [`embeddings.py`](backend/app/core/embeddings.py) |
-| Claude outage | error | the same call retried on Claude through Bedrock (`BEDROCK_FALLBACK`; 5xx, 429 and connection errors only) | `_create` in [`llm.py`](backend/app/core/llm.py) |
+| Claude outage | error after retries | the same call retried on Claude through Bedrock (`BEDROCK_FALLBACK`; 5xx, 429, connection errors and timeouts only) | `_create` in [`llm.py`](backend/app/core/llm.py) |
+| Hung Claude call | gives up after `ANTHROPIC_TIMEOUT_SECONDS` (120 s) per attempt, with `ANTHROPIC_MAX_RETRIES` (2) retries | the same limits, then the Bedrock fallback | `client_limits` in [`llm.py`](backend/app/core/llm.py) |
 | Prompt-cache lifetime | 5 min | 1 h (`PROMPT_CACHE_TTL`): questions come minutes apart | [`prompts.py`](backend/app/agents/prompts.py) |
 | Database credentials | `DATABASE_URL` | RDS-managed secret injected as `DB_USER` / `DB_PASSWORD` | [`config.py`](backend/app/core/config.py) |
 
@@ -705,7 +707,6 @@ An honest note: on questions phrased in normal language (e.g. *"What does the SC
 
 | Gap | Why it matters |
 |---|---|
-| No timeout on model calls | A hung Claude call holds a request for up to 10 minutes instead of failing over to Bedrock quickly. |
 | Python dependencies not locked | `pyproject.toml` has floors only, so a rebuild can pull a newer LangChain or Anthropic SDK and behave differently. |
 | Streaming chat has no fallback | An Anthropic outage fails every chat turn; the Bedrock fallback covers single calls only. |
 | No evals in CI | A prompt or retrieval change can lower accuracy without any check failing. |

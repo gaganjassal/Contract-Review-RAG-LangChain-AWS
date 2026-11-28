@@ -119,15 +119,32 @@ def _dump_blocks(content: list[Any]) -> list[dict]:
     return [b.model_dump(mode="json", exclude_none=True) for b in content]
 
 
+def client_limits(settings: Settings) -> dict[str, Any]:
+    """Timeout and retry options for every Claude client, so a hung call fails (and can fall
+    back to Bedrock) instead of holding the request for the SDK's 10-minute default."""
+    import anthropic
+
+    return {
+        # anthropic.Timeout, not httpx.Timeout: the SDK rejects the other HTTP library's type.
+        "timeout": anthropic.Timeout(
+            settings.anthropic_timeout_seconds, connect=settings.anthropic_connect_timeout_seconds
+        ),
+        "max_retries": settings.anthropic_max_retries,
+    }
+
+
 class AnthropicLLM:
     def __init__(self, settings: Settings) -> None:
         import anthropic
 
         key = settings.anthropic_api_key
+        limits = client_limits(settings)
         # Explicit key from settings (.env or env var); otherwise the SDK's own lookup
         # (ANTHROPIC_API_KEY, `ant auth login` profile, workload identity, ...).
         self._client = (
-            anthropic.Anthropic(api_key=key.get_secret_value()) if key else (anthropic.Anthropic())
+            anthropic.Anthropic(api_key=key.get_secret_value(), **limits)
+            if key
+            else anthropic.Anthropic(**limits)
         )
         self.s = settings
         self.meter: TokenMeter | None = None
@@ -137,12 +154,15 @@ class AnthropicLLM:
         if self._bedrock_client is None:
             import anthropic
 
-            self._bedrock_client = anthropic.AnthropicBedrock(aws_region=self.s.aws_region)
+            self._bedrock_client = anthropic.AnthropicBedrock(
+                aws_region=self.s.aws_region, **client_limits(self.s)
+            )
         return self._bedrock_client
 
     def _should_fall_back(self, error: Exception) -> bool:
-        """Outages only (connection errors, 5xx/overload, rate limits) - never a bad request,
-        which would fail the same way on Bedrock."""
+        """Outages only (connection errors and timeouts, 5xx/overload, rate limits) - never a
+        bad request, which would fail the same way on Bedrock. APITimeoutError is an
+        APIConnectionError, so a call that outlives ANTHROPIC_TIMEOUT_SECONDS falls back too."""
         if not self.s.bedrock_fallback:
             return False
         import anthropic

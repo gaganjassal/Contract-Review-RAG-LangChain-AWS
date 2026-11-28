@@ -215,6 +215,69 @@ def test_without_the_setting_an_outage_is_raised():
     assert bedrock.requests == []
 
 
+def test_a_timeout_falls_back_to_bedrock():
+    import anthropic
+    import httpx
+
+    timeout = anthropic.APITimeoutError(request=httpx.Request("POST", "https://api.anthropic.com"))
+    llm, _, bedrock = _llm(True, timeout)
+    assert llm.generate_json("sys", "q", {}, task="decompose") == {"ok": True}
+    assert len(bedrock.requests) == 1
+
+
+def test_both_clients_get_the_timeout_and_retry_limits():
+    s = settings(
+        bedrock_fallback=True,
+        anthropic_timeout_seconds=45,
+        anthropic_connect_timeout_seconds=3,
+        anthropic_max_retries=1,
+    )
+    llm = AnthropicLLM(s)
+    for client in (llm._client, llm._bedrock()):
+        assert client.timeout.read == 45 and client.timeout.connect == 3
+        assert client.max_retries == 1
+
+
+def test_the_default_limits_replace_the_sdk_10_minute_wait():
+    llm = AnthropicLLM(settings())
+    assert llm._client.timeout.read == 120 and llm._client.timeout.connect == 10
+    assert llm._client.max_retries == 2
+
+
+def test_a_hung_server_times_out_instead_of_waiting_10_minutes():
+    """A local server that accepts the request and never answers: the real client gives up
+    after the configured timeout and raises the error that triggers the Bedrock fallback."""
+    import socket
+    import threading
+
+    import anthropic
+
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen()
+    held: list[socket.socket] = []
+    threading.Thread(target=lambda: held.append(server.accept()[0]), daemon=True).start()
+
+    llm = AnthropicLLM(settings(anthropic_timeout_seconds=0.5, anthropic_max_retries=0))
+    llm._client = llm._client.with_options(base_url=f"http://127.0.0.1:{server.getsockname()[1]}")
+    started = time.monotonic()
+    with pytest.raises(anthropic.APITimeoutError):
+        llm.generate_json("sys", "q", {}, task="decompose")
+    assert time.monotonic() - started < 5
+    assert llm._should_fall_back(anthropic.APITimeoutError(request=None)) is False  # setting off
+    for s in held + [server]:
+        s.close()
+
+
+def test_limits_reject_nonsense_values():
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        settings(anthropic_timeout_seconds=0)
+    with pytest.raises(ValidationError):
+        settings(anthropic_max_retries=-1)
+
+
 def test_a_bad_request_is_never_retried_on_bedrock():
     import anthropic
     import httpx
