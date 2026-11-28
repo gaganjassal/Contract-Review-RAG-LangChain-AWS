@@ -33,9 +33,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Ranges here; exact versions in requirements.lock (install with `-c requirements.lock`).
+# After changing a dependency, regenerate the lock from the repository root:
+#   python -m uv pip compile backend/pyproject.toml --extra dev --extra rerank --universal \
+#     --python-version 3.12 --no-header --annotation-style line -o backend/requirements.lock
 # Cross-encoder reranker. Pulls in PyTorch (~200 MB CPU build). Install torch from the CPU index
 # first to avoid the much larger CUDA wheels:
-#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -c requirements.lock torch --index-url https://download.pytorch.org/whl/cpu \
+#     --extra-index-url https://pypi.org/simple
 rerank = [
   "sentence-transformers>=3.0",
 ]

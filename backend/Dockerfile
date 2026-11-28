@@ -9,12 +9,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# CPU-only PyTorch first, so sentence-transformers doesn't pull the multi-GB CUDA build.
-RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
+# Exact versions of every dependency (pip constraints), so a rebuild installs what was tested.
+COPY backend/requirements.lock ./
+# CPU-only PyTorch first, so sentence-transformers doesn't pull the multi-GB CUDA build. The lock
+# pins torch==X; the CPU wheel X+cpu satisfies it and sorts above X, so pip prefers it. PyPI is an
+# extra index only for torch's own (pinned) dependencies, which the CPU index doesn't carry.
+RUN pip install -c requirements.lock torch --index-url https://download.pytorch.org/whl/cpu \
+      --extra-index-url https://pypi.org/simple
 
 COPY backend/pyproject.toml ./
 COPY backend/app ./app
-RUN pip install ".[rerank]"
+RUN pip install -c requirements.lock ".[rerank]"
 
 # Bake the reranker model into the image: no download (or Hugging Face outage) at startup.
 RUN python -c "from sentence_transformers import CrossEncoder; \
