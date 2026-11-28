@@ -44,7 +44,9 @@ Check "API runs with sign-in, S3 files, Titan" {
 }
 Check "no token -> 401" { (Status "$url/api/documents") -eq 401 }
 Check "API 404s stay JSON (not the SPA page)" { (Status "$url/api/no-such-route") -eq 401 -or (Status "$url/api/no-such-route") -eq 404 }
-Check "load balancer refuses direct access" { (Status "http://$alb/health") -eq 403 }
+# Its security group admits only CloudFront's ranges, so from anywhere else the connection is
+# dropped (Status returns -1); a request that does reach it without the secret header gets 403.
+Check "load balancer refuses direct access" { (Status "http://$alb/health") -in 403, -1 }
 
 Write-Host "Signed-in checks (temporary editor)"
 $rand = -join ((48..57) + (97..122) | Get-Random -Count 8 | ForEach-Object { [char]$_ })
