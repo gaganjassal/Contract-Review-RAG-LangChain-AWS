@@ -50,18 +50,24 @@ def load_playbook(path: Path) -> str:
     return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
-def build_system(playbook: str) -> list[dict]:
+def cache_marker(ttl: str = "5m") -> dict:
+    """A prompt-cache breakpoint. 5m is the API default and is sent without a ttl field, so the
+    request bytes stay exactly as before for the default setting."""
+    return {"type": "ephemeral"} if ttl == "5m" else {"type": "ephemeral", "ttl": ttl}
+
+
+def build_system(playbook: str, ttl: str = "5m") -> list[dict]:
     blocks = [{"type": "text", "text": RULES}]
     if playbook:
         blocks.append(
             {
                 "type": "text",
                 "text": "FIRM PLAYBOOK (reference for assessments)\n\n" + playbook,
-                "cache_control": {"type": "ephemeral"},
+                "cache_control": cache_marker(ttl),
             }
         )
     else:
-        blocks[0]["cache_control"] = {"type": "ephemeral"}
+        blocks[0]["cache_control"] = cache_marker(ttl)
     return blocks
 
 

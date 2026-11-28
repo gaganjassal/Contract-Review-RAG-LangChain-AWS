@@ -11,10 +11,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.api.deps import Services, get_services
+from app.core.auth import Principal, current_user, require_editor
 from app.core.usage import TokenMeter
 from app.eval import runner
 
-router = APIRouter(prefix="/eval", tags=["eval"])
+# Anyone signed in can read results; starting a run spends money, so only editors can.
+router = APIRouter(prefix="/eval", tags=["eval"], dependencies=[Depends(current_user)])
 log = logging.getLogger(__name__)
 _lock = threading.Lock()
 
@@ -51,7 +53,11 @@ def _execute(svc: Services, run_id: int, kind: str, workers: int, cap: int) -> N
 
 
 @router.post("/run", status_code=status.HTTP_202_ACCEPTED)
-def start_run(req: RunRequest, svc: Services = Depends(get_services)) -> dict:
+def start_run(
+    req: RunRequest,
+    svc: Services = Depends(get_services),
+    _editor: Principal = Depends(require_editor),
+) -> dict:
     """Start a run in the background. Poll GET /eval/runs/{id} until status is done."""
     if not _lock.acquire(blocking=False):
         raise HTTPException(409, "An evaluation run is already in progress")

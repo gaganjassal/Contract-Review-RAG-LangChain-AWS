@@ -1,10 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { api, streamChat, type ChatEvent } from "../api";
+import { authEnabled } from "../auth";
 import { CitedAnswer } from "../components/CitedAnswer";
 import { useOpenCitation } from "../components/useOpenCitation";
 import type { Citation } from "../types";
+import { useMe } from "../useMe";
 
 interface Turn {
   question: string;
@@ -37,6 +39,48 @@ function save(state: { matter: string; session?: string }) {
   }
 }
 
+/** Who can open this matter. The owner adds colleagues by email (the API enforces it). */
+function MatterMembers({ matter }: { matter: string }) {
+  const { me } = useMe();
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const members = useQuery({
+    queryKey: ["members", matter],
+    queryFn: () => api.members(matter),
+    retry: false,
+  });
+  const isOwner = members.data?.members.some((m) => m.email === me?.email && m.role === "owner");
+  const add = useMutation({
+    mutationFn: () => api.addMember(matter, email.trim()),
+    onSuccess: () => {
+      setEmail("");
+      setError(null);
+      void members.refetch();
+    },
+    onError: (e: Error) => setError(e.message),
+  });
+  return (
+    <>
+      <h3>Members</h3>
+      <ul className="small">
+        {(members.data?.members ?? []).map((m) => (
+          <li key={m.email}>
+            {m.email} {m.role === "owner" && <span className="badge">owner</span>}
+          </li>
+        ))}
+      </ul>
+      {isOwner && (
+        <form className="row" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+          <input type="email" aria-label="Colleague's email" placeholder="colleague@firm.com"
+                 value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button type="submit" className="btn small" disabled={!email.trim() || add.isPending}>Add</button>
+        </form>
+      )}
+      {error && <p className="error small">{error}</p>}
+    </>
+  );
+}
+
 export function Chat() {
   const initial = load();
   const [matter, setMatter] = useState(initial.matter);
@@ -50,6 +94,7 @@ export function Chat() {
     queryKey: ["memory", matter],
     queryFn: () => api.memory(matter),
     enabled: /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(matter),
+    retry: false, // 403 until the first question makes you the owner of a new matter
   });
 
   const update = (fn: (t: Turn) => Turn) =>
@@ -131,6 +176,7 @@ export function Chat() {
             <pre className="small" style={{ whiteSpace: "pre-wrap" }}>{f.content}</pre>
           </details>
         ))}
+        {authEnabled() && session && <MatterMembers matter={matter} />}
       </aside>
 
       <section className="chat">

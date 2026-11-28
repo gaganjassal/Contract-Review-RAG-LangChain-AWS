@@ -1,0 +1,254 @@
+name: AWS
+
+# The pipeline is the normal way to change AWS. Nothing here stores AWS keys: each job signs in
+# with GitHub's OIDC token and gets short-lived credentials for one of two roles.
+#
+#   pull request  ->  plan (read-only role): terraform plan, summarised as a PR comment
+#   Run workflow  ->  deploy | smoke | add-user | destroy (deploy role, only from `main`)
+#
+# GitHub Free has no environments / required reviewers for private repos, so instead:
+#   - the deploy role trusts only runs on refs/heads/main (pull requests can never assume it)
+#   - you start each run by hand and retype the action in "confirm"
+#
+# One-time setup (from a PC, because the pipeline can't sign in before it exists):
+#   ./scripts/aws/bootstrap.ps1        state bucket + the two roles
+#   ./scripts/aws/github-secrets.ps1   AWS_PLAN_ROLE_ARN, AWS_DEPLOY_ROLE_ARN, TF_STATE_BUCKET,
+#                                      ANTHROPIC_API_KEY, LANGSMITH_API_KEY
+#   optional secret ADMIN_EMAIL        invited as a contract editor after every deploy
+
+on:
+  pull_request:
+    paths: ["infra/**", "backend/**", "frontend/**", "scripts/aws/**", ".github/workflows/aws.yml", ".github/actions/**"]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What to do"
+        type: choice
+        options: [deploy, smoke, add-user, destroy]
+        default: deploy
+      confirm:
+        description: "Type the action again to confirm"
+        type: string
+        required: true
+      email:
+        description: "add-user only: the person's email"
+        type: string
+        required: false
+      editor:
+        description: "add-user only: may upload, amend and delete contracts"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write # OIDC token for AWS
+
+concurrency:
+  # Never two changes to the stack at once; pull request plans queue per PR instead.
+  group: ${{ github.event_name == 'pull_request' && format('plan-{0}', github.ref) || 'aws-full' }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+
+jobs:
+  # ------------------------------------------------------------------ pull requests
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write # the plan comment
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check AWS is set up
+        id: ready
+        env:
+          ROLE: ${{ secrets.AWS_PLAN_ROLE_ARN }}
+        run: echo "ok=$([ -n "$ROLE" ] && [ -n "$TF_STATE_BUCKET" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: AWS sign-in (read-only role) + Terraform
+        if: steps.ready.outputs.ok == 'true'
+        uses: ./.github/actions/aws-setup
+        with:
+          role-arn: ${{ secrets.AWS_PLAN_ROLE_ARN }}
+      - name: terraform plan
+        if: steps.ready.outputs.ok == 'true'
+        shell: pwsh
+        run: ./scripts/aws/plan.ps1 -Out full.tfplan
+      - name: Summarise the plan
+        if: steps.ready.outputs.ok == 'true'
+        shell: pwsh
+        run: |
+          ./scripts/aws/plan-summary.ps1 -Plan full.tfplan -Output "$env:RUNNER_TEMP/plan.md"
+          Get-Content "$env:RUNNER_TEMP/plan.md" -Raw | Add-Content $env:GITHUB_STEP_SUMMARY
+      - name: Comment on the pull request
+        if: steps.ready.outputs.ok == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = require("fs").readFileSync(`${process.env.RUNNER_TEMP}/plan.md`, "utf8");
+            const marker = "<!-- terraform-plan:full -->";
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const mine = comments.find((c) => c.body?.startsWith(marker));
+            if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
+
+  # ------------------------------------------------------------------ manual runs
+  confirm:
+    # Fails visibly (instead of silently skipping) when the run isn't allowed.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch and confirmation
+        env:
+          ACTION: ${{ inputs.action }}
+          CONFIRM: ${{ inputs.confirm }}
+          REF: ${{ github.ref }}
+        run: |
+          [ "$REF" = "refs/heads/main" ] || { echo "::error::Run this from main (the deploy role only trusts main)"; exit 1; }
+          [ "$CONFIRM" = "$ACTION" ] || { echo "::error::Type '$ACTION' in confirm to run it"; exit 1; }
+
+  deploy:
+    needs: confirm
+    if: inputs.action == 'deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: AWS sign-in (deploy role) + Terraform + Node
+        uses: ./.github/actions/aws-setup
+        with:
+          role-arn: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          session-seconds: "7200"
+          node: "true"
+      - name: Image tag = commit
+        run: echo "IMAGE_TAG=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
+      - name: 1. Container registry
+        shell: pwsh
+        run: ./scripts/aws/deploy.ps1 -Step registry
+      - name: Registry address
+        id: ecr
+        run: echo "repo=$(terraform -chdir=infra/terraform/envs/full output -raw ecr_repository_url)" >> "$GITHUB_OUTPUT"
+      - uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v3
+      - name: 2. Build and push the API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.ecr.outputs.repo }}:${{ env.IMAGE_TAG }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max # unchanged layers (torch, models) aren't rebuilt next time
+          provenance: false
+      - name: 3. App secret (API keys)
+        shell: pwsh
+        run: ./scripts/aws/deploy.ps1 -Step secrets
+      - name: 4. Infrastructure (terraform apply)
+        shell: pwsh
+        run: ./scripts/aws/deploy.ps1 -Step infra -AutoApprove
+      - name: 5. Web app (build, upload, CDN refresh)
+        shell: pwsh
+        run: ./scripts/aws/deploy.ps1 -Step web
+      - name: 6. Wait for the API to be healthy
+        shell: pwsh
+        run: ./scripts/aws/deploy.ps1 -Step wait
+      - name: 7. Schema + sample library
+        shell: pwsh
+        run: ./scripts/aws/deploy.ps1 -Step seed
+      - name: 8. Invite the admin (ADMIN_EMAIL secret)
+        shell: pwsh
+        env:
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+        run: |
+          if ($env:ADMIN_EMAIL) { ./scripts/aws/add-user.ps1 -Email $env:ADMIN_EMAIL -Editor }
+          else { Write-Host "No ADMIN_EMAIL secret: skipped (use action add-user)" }
+      - name: Install the browser for the UI test
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: 9. Smoke test (API + browser)
+        shell: pwsh
+        run: ./scripts/aws/smoke.ps1 -Ui
+      - name: App URL
+        if: always()
+        run: |
+          url=$(terraform -chdir=infra/terraform/envs/full output -raw app_url 2>/dev/null || true)
+          [ -n "$url" ] && echo "### Deployed: $url" >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: deployed-ui-traces
+          path: frontend/test-results
+
+  smoke:
+    needs: confirm
+    if: inputs.action == 'smoke'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: AWS sign-in (deploy role) + Terraform + Node
+        uses: ./.github/actions/aws-setup
+        with:
+          role-arn: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          node: "true"
+      - name: Install the browser
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Smoke test (API + browser)
+        shell: pwsh
+        run: ./scripts/aws/smoke.ps1 -Ui
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: deployed-ui-traces
+          path: frontend/test-results
+
+  add-user:
+    needs: confirm
+    if: inputs.action == 'add-user'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hide the email in the log
+        env:
+          EMAIL: ${{ inputs.email }}
+        run: |
+          [ -n "$EMAIL" ] || { echo "::error::Fill in email"; exit 1; }
+          echo "::add-mask::$EMAIL"
+      - uses: actions/checkout@v4
+      - name: AWS sign-in (deploy role) + Terraform
+        uses: ./.github/actions/aws-setup
+        with:
+          role-arn: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+      - name: Invite (Cognito emails a temporary password)
+        shell: pwsh
+        env:
+          EMAIL: ${{ inputs.email }}
+          EDITOR: ${{ inputs.editor }}
+        run: ./scripts/aws/add-user.ps1 -Email $env:EMAIL -Editor:($env:EDITOR -eq 'true')
+
+  destroy:
+    needs: confirm
+    if: inputs.action == 'destroy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: AWS sign-in (deploy role) + Terraform
+        uses: ./.github/actions/aws-setup
+        with:
+          role-arn: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          session-seconds: "7200"
+      - name: terraform destroy
+        shell: pwsh
+        run: ./scripts/aws/destroy.ps1 -AutoApprove -SkipLeftovers
+      - name: Prove nothing billable is left
+        shell: pwsh
+        run: ./scripts/aws/leftovers.ps1

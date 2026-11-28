@@ -8,11 +8,13 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, Upl
 from pydantic import BaseModel
 
 from app.api.deps import Services, get_services
+from app.core.auth import Principal, current_user, require_editor
 from app.services.ingestion import AmendmentError
 from app.services.loaders import UnsupportedDocument
 from app.services.store import ContractNotFound
 
-router = APIRouter(prefix="/documents", tags=["documents"])
+# Reading needs a signed-in user; changing the library needs a contract editor (require_editor).
+router = APIRouter(prefix="/documents", tags=["documents"], dependencies=[Depends(current_user)])
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
@@ -33,6 +35,7 @@ async def upload_document(
     vendor: Annotated[str | None, Form()] = None,
     doc_type: Annotated[str | None, Form()] = None,
     svc: Services = Depends(get_services),
+    _editor: Principal = Depends(require_editor),
 ) -> IngestResponse:
     data = await file.read()
     if len(data) > MAX_UPLOAD_BYTES:
@@ -89,7 +92,11 @@ def get_file(contract_id: str, version: int = 1, svc: Services = Depends(get_ser
 
 
 @router.delete("/{contract_id}")
-def delete_document(contract_id: str, svc: Services = Depends(get_services)) -> dict:
+def delete_document(
+    contract_id: str,
+    svc: Services = Depends(get_services),
+    _editor: Principal = Depends(require_editor),
+) -> dict:
     try:
         n = svc.store.delete_contract(contract_id)
     except ContractNotFound as e:

@@ -1,9 +1,15 @@
+import { authHeaders } from "./auth";
 import type { AskResponse, Clause, Contract, ContractDetail, EvalRun, EvalRunSummary } from "./types";
 
 const BASE = "/api";
 
+/** fetch with the sign-in token (if any) added to the request headers. */
+function authed(path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(BASE + path, { ...init, headers: { ...authHeaders(), ...(init.headers ?? {}) } });
+}
+
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(BASE + path, init);
+  const r = await authed(path, init);
   if (!r.ok) {
     let detail = r.statusText;
     try {
@@ -29,6 +35,25 @@ export const api = {
     json<{ contract: Contract; clauses: Clause[] }>(`/documents/${encodeURIComponent(id)}/clauses`),
   fileUrl: (id: string, version = 1) =>
     `${BASE}/documents/${encodeURIComponent(id)}/file?version=${version}`,
+  /** A plain link can't carry the token, so fetch the file and open it from memory. */
+  openFile: async (id: string, version = 1) => {
+    const r = await authed(`/documents/${encodeURIComponent(id)}/file?version=${version}`);
+    if (!r.ok) throw new Error(`${r.status}: ${r.statusText}`);
+    const url = URL.createObjectURL(await r.blob());
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  },
+  me: () =>
+    json<{ email: string; is_editor: boolean; groups: string[]; auth_mode: string }>("/me"),
+  members: (matter: string) =>
+    json<{ members: { email: string; role: string }[] }>(
+      `/matters/${encodeURIComponent(matter)}/members`,
+    ),
+  addMember: (matter: string, email: string) =>
+    json<{ members: { email: string; role: string }[] }>(
+      `/matters/${encodeURIComponent(matter)}/members`,
+      post({ email }),
+    ),
   upload: async (file: File) => {
     const form = new FormData();
     form.append("file", file);
@@ -82,8 +107,16 @@ export async function streamChat(
   body: { question: string; session_id?: string; matter_id?: string },
   onEvent: (e: ChatEvent) => void,
 ): Promise<void> {
-  const r = await fetch(`${BASE}/chat`, post(body));
-  if (!r.ok || !r.body) throw new Error(`${r.status}: ${r.statusText}`);
+  const r = await authed("/chat", post(body));
+  if (!r.ok || !r.body) {
+    let detail = r.statusText;
+    try {
+      detail = (await r.json()).detail ?? detail; // e.g. 403 "not a member of matter ..."
+    } catch {
+      /* not JSON */
+    }
+    throw new Error(`${r.status}: ${detail}`);
+  }
   const reader = r.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";

@@ -81,7 +81,7 @@ def store(database_url) -> ClauseStore:
             "CREATE TABLE IF NOT EXISTS pii_tokens (token TEXT PRIMARY KEY, entity TEXT NOT NULL,"
             " value TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());"
             "TRUNCATE contracts, contract_versions, chunks, chat_sessions, chat_messages, "
-            "chat_turns, memory_files, pii_tokens CASCADE"
+            "chat_turns, memory_files, matter_members, pii_tokens CASCADE"
         )
     return s
 

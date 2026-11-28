@@ -131,6 +131,26 @@ class AnthropicLLM:
         )
         self.s = settings
         self.meter: TokenMeter | None = None
+        self._bedrock_client = None  # created on first fallback
+
+    def _bedrock(self):
+        if self._bedrock_client is None:
+            import anthropic
+
+            self._bedrock_client = anthropic.AnthropicBedrock(aws_region=self.s.aws_region)
+        return self._bedrock_client
+
+    def _should_fall_back(self, error: Exception) -> bool:
+        """Outages only (connection errors, 5xx/overload, rate limits) - never a bad request,
+        which would fail the same way on Bedrock."""
+        if not self.s.bedrock_fallback:
+            return False
+        import anthropic
+
+        if isinstance(error, anthropic.APIConnectionError):
+            return True
+        status = getattr(error, "status_code", None)
+        return isinstance(error, anthropic.APIStatusError) and (status == 429 or status >= 500)
 
     def with_meter(self, meter: TokenMeter) -> AnthropicLLM:
         """A view of this client (same HTTP client) whose calls are counted and capped by
@@ -146,15 +166,24 @@ class AnthropicLLM:
         if self.meter is not None:
             self.meter.check(task)
         model = self.s.model_for(task)
-        response = self._client.beta.messages.create(
-            model=model,
-            max_tokens=self.s.anthropic_max_tokens,
-            system=system,
-            messages=messages,
-            output_config=output_config,
-            **_fallback_params(model),
-        )
+        params = {
+            "max_tokens": self.s.anthropic_max_tokens,
+            "system": system,
+            "messages": messages,
+            "output_config": output_config,
+        }
+        try:
+            response = self._client.beta.messages.create(
+                model=model, **params, **_fallback_params(model)
+            )
+        except Exception as e:
+            if not self._should_fall_back(e):
+                raise
+            # Same request on Claude through Bedrock (no server-side `fallbacks` there).
+            log.warning("anthropic API failed (%s); task=%s falls back to Bedrock", e, task)
+            response = self._bedrock().beta.messages.create(model=bedrock_model_id(model), **params)
         u = Usage.from_api(response.usage)
+        _report_usage(response.model or model, u)
         log.info(
             "llm task=%s model=%s stop=%s in=%s out=%s cache_read=%s cache_write=%s",
             task,
@@ -239,7 +268,7 @@ class AnthropicLLM:
                 model=model,
                 max_tokens=self.s.anthropic_max_tokens,
                 system=system,
-                messages=with_history_marker(convo),
+                messages=with_history_marker(convo, self.s.prompt_cache_ttl),
                 tools=tools,
                 context_management={"edits": edits},
                 output_config={"effort": self.s.anthropic_effort},
@@ -273,6 +302,7 @@ class AnthropicLLM:
                 text = "".join(b.text for b in final.content if b.type == "text").strip()
                 if final.stop_reason == "refusal":
                     text = "NOT_IN_CONTEXT"
+                _report_usage(final.model or model, usage)  # whole turn, all tool steps
                 yield ("final", ConverseResult(text, new_messages, usage, writes, messages[-1]))
                 return
 
@@ -298,7 +328,55 @@ class AnthropicLLM:
         raise RuntimeError("chat turn exceeded 12 tool iterations")
 
 
-def with_history_marker(messages: list[dict]) -> list[dict]:
+def bedrock_model_id(model: str) -> str:
+    """claude-sonnet-5-5 -> anthropic.claude-sonnet-5-5 (Bedrock's ID for the same model)."""
+    return model if model.startswith("anthropic.") else f"anthropic.{model}"
+
+
+def _report_usage(model: str, u: Usage) -> None:
+    """Attach tokens and estimated cost to the current LangSmith LLM span, so a trace shows what
+    each call - and, summed by LangSmith, each request or chat turn - cost. No-op without tracing.
+
+    LangSmith counts `input_tokens` as *all* input, cache included; Anthropic reports cache reads
+    and writes separately, so they are added back here and itemised in `input_token_details`.
+    """
+    from app.core import tracing
+
+    if not tracing.is_enabled():
+        return
+    from langsmith.run_helpers import get_current_run_tree
+
+    run = get_current_run_tree()
+    if run is None:
+        return
+    from app.core.usage import Prices, prices_for
+
+    p = prices_for(model, Prices())
+    total_in = u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens
+    in_cost = (
+        u.input_tokens * p.input
+        + u.cache_read_input_tokens * p.cache_read
+        + u.cache_creation_input_tokens * p.cache_write
+    ) / 1_000_000
+    out_cost = u.output_tokens * p.output / 1_000_000
+    run.set(
+        metadata={"ls_provider": "anthropic", "ls_model_name": model},
+        usage_metadata={
+            "input_tokens": total_in,
+            "output_tokens": u.output_tokens,
+            "total_tokens": total_in + u.output_tokens,
+            "input_token_details": {
+                "cache_read": u.cache_read_input_tokens,
+                "cache_creation": u.cache_creation_input_tokens,
+            },
+            "input_cost": round(in_cost, 6),
+            "output_cost": round(out_cost, 6),
+            "total_cost": round(in_cost + out_cost, 6),
+        },
+    )
+
+
+def with_history_marker(messages: list[dict], ttl: str = "5m") -> list[dict]:
     """A copy of `messages` with a cache breakpoint on the last content block.
 
     The system prompt has its own breakpoint (rules + playbook). This second one moves to the
@@ -320,7 +398,9 @@ def with_history_marker(messages: list[dict]) -> list[dict]:
             content = [{"type": "text", "text": content}]
         out.append({**m, "content": [dict(b) for b in content]})
     if out and out[-1]["content"]:
-        out[-1]["content"][-1]["cache_control"] = {"type": "ephemeral"}
+        from app.agents.prompts import cache_marker
+
+        out[-1]["content"][-1]["cache_control"] = cache_marker(ttl)
     return out
 
 

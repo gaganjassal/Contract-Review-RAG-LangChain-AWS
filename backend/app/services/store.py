@@ -43,9 +43,11 @@ class SearchHit:
 
 
 class ClauseStore:
-    def __init__(self, database_url: str, embedding_dim: int) -> None:
+    def __init__(self, database_url: str, embedding_dim: int, files=None) -> None:
+        """files: a FileStore (e.g. S3) for the original uploads; None keeps them in Postgres."""
         self.database_url = database_url
         self.dim = embedding_dim
+        self.files = files
 
     @contextmanager
     def _conn(self) -> Iterator[psycopg.Connection]:
@@ -101,7 +103,7 @@ class ClauseStore:
                     version      INT  NOT NULL,
                     filename     TEXT NOT NULL,
                     content_type TEXT NOT NULL,
-                    data         BYTEA NOT NULL,             -- Phase 4 moves these to S3
+                    data         BYTEA NOT NULL,             -- unused with FILE_STORE=s3
                     PRIMARY KEY (contract_id, version)
                 );
                 CREATE TABLE IF NOT EXISTS store_meta (
@@ -227,6 +229,9 @@ class ClauseStore:
         self, contract_id: str, version: int, filename: str, content_type: str, data: bytes
     ) -> None:
         """Keep the original upload of each version, so the UI can show the real document."""
+        if self.files is not None:
+            self.files.put(contract_id, version, filename, content_type, data)
+            return
         with self._conn() as conn:
             conn.execute(
                 "INSERT INTO document_files (contract_id, version, filename, content_type, data) "
@@ -237,6 +242,8 @@ class ClauseStore:
             )
 
     def get_file(self, contract_id: str, version: int) -> dict | None:
+        if self.files is not None:
+            return self.files.get(contract_id, version)
         with self._conn() as conn:
             return conn.execute(
                 "SELECT filename, content_type, data FROM document_files "
@@ -312,6 +319,8 @@ class ClauseStore:
             if cur.rowcount == 0:
                 raise ContractNotFound(contract_id)
             self._bump_corpus_version(conn)
+        if self.files is not None:
+            self.files.delete_contract(contract_id)
         return n
 
     # ------------------------------------------------------------------ reads

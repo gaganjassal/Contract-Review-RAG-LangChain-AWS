@@ -9,10 +9,11 @@ from pydantic import BaseModel, Field
 
 from app.agents.rag_chain import build_rag_chain, pipeline_fetcher
 from app.api.deps import Services, get_services
+from app.core.auth import current_user
 from app.core.tracing import traced
 from app.services.retrieval import Filters, RetrievalOptions
 
-router = APIRouter(tags=["ask"])
+router = APIRouter(tags=["ask"], dependencies=[Depends(current_user)])
 
 
 class RetrievalControls(BaseModel):

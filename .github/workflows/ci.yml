@@ -76,6 +76,36 @@ jobs:
       - name: Production build
         run: npm run build
 
+  infra:
+    # Static checks only: no AWS credentials, nothing created.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.4"
+      - name: terraform fmt
+        run: terraform fmt -check -recursive infra/terraform
+      - name: terraform validate (both stacks)
+        run: |
+          for d in infra/terraform/bootstrap infra/terraform/envs/full; do
+            terraform -chdir=$d init -backend=false -input=false
+            terraform -chdir=$d validate
+          done
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.55.1
+      - name: tflint
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # avoids rate limits when downloading the AWS ruleset
+        run: |
+          tflint --init --config "$GITHUB_WORKSPACE/infra/terraform/.tflint.hcl"
+          tflint --chdir=infra/terraform --recursive --config "$GITHUB_WORKSPACE/infra/terraform/.tflint.hcl"
+      - name: checkov
+        run: |
+          pip install --quiet checkov
+          checkov -d infra/terraform --framework terraform --compact --quiet
+
   e2e:
     # Upload -> ask -> click citation -> PDF highlight, against an offline backend
     # (throwaway Postgres via pgserver, scripted LLM, no API keys).

@@ -15,6 +15,7 @@ import {
 
 import { api } from "../api";
 import type { EvalRun } from "../types";
+import { useMe } from "../useMe";
 
 // Categorical palette (colour-blind safe), one colour per pipeline in a fixed order.
 const COLORS = ["#8c8c8c", "#4c78a8", "#f58518", "#54a24b"];
@@ -44,6 +45,7 @@ export function Eval() {
   }, [run.data?.status, qc]);
 
   const running = runs.data?.some((r) => r.status === "running");
+  const { canEdit } = useMe(); // runs spend money: editors only (the API enforces it too)
 
   return (
     <>
@@ -52,7 +54,8 @@ export function Eval() {
         30 golden questions with known answers. Retrieval metrics show what each pipeline stage
         buys; answer metrics show whether the final answers are right and supported.
       </p>
-      <div className="panel row">
+      {!canEdit && <p className="muted small">Only contract editors can start evaluation runs.</p>}
+      <div className="panel row" hidden={!canEdit}>
         <button type="button" className="btn primary" disabled={running || start.isPending}
                 onClick={() => start.mutate("retrieval")}>
           Run retrieval eval

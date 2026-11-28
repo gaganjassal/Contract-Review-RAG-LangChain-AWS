@@ -3,9 +3,11 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
+import { useMe } from "../useMe";
 
 export function Library() {
   const qc = useQueryClient();
+  const { canEdit } = useMe();
   const contracts = useQuery({ queryKey: ["contracts"], queryFn: api.contracts });
   const [filter, setFilter] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -42,7 +44,10 @@ export function Library() {
         the clauses it names; the old wording stays in the version history.
       </p>
       <div className="panel row">
-        <label className="btn primary">
+        {!canEdit && (
+          <span className="muted small">Only contract editors can upload or delete contracts.</span>
+        )}
+        <label className="btn primary" hidden={!canEdit}>
           {upload.isPending ? "Uploading…" : "Upload contract or amendment"}
           <input
             type="file"
@@ -106,6 +111,7 @@ export function Library() {
                   <button
                     type="button"
                     className="btn small"
+                    hidden={!canEdit}
                     onClick={() => {
                       if (confirm(`Delete ${c.contract_id} and all its versions?`)) {
                         remove.mutate(c.contract_id);
