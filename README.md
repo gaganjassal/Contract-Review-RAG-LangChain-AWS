@@ -15,6 +15,15 @@ ContractReview ingests contracts into a **versioned clause store**, finds the ri
 | **3. Web frontend, PII safety & RAG eval** | React app (library, PDF viewer with clause highlight, streaming chat, compare, eval dashboard), Presidio PII redaction with a token vault, LangSmith tracing with release tags, golden-set RAG evaluation, skill A/B | ✅ merged |
 | **4. AWS full deployment** | Terraform: VPC, ECS Fargate, RDS pgvector, S3, CloudFront, Cognito, Bedrock; sign-in with contract editors and matter membership; GitHub OIDC deploy; one-command deploy → demo → destroy | ✅ this PR |
 
+## See it working
+
+Captured from the full stack deployed to AWS (CloudFront, Cognito, ECS Fargate, RDS) by the GitHub Actions pipeline, then destroyed. The signed-in email is replaced with a placeholder.
+
+| | |
+|---|---|
+| <img src="docs/screenshots/01-sign-in.png" alt="Cognito hosted sign-in page asking for email and password" width="420"><br>**1. Sign in:** Cognito's hosted page. Only invited users get in, and the first admin is invited by the deploy. | <img src="docs/screenshots/02-library.png" alt="Contract library listing 40 contracts with counterparty, type, effective date, version and clause count" width="420"><br>**2. Contract library:** the 40 seeded contracts with version and clause counts. Editors can upload a contract or an amendment, or delete one. |
+| <img src="docs/screenshots/03-chat.png" alt="Chat page for the northwind-renewal matter, showing the session, matter memory and members panel" width="420"><br>**3. Chat per matter:** each legal matter keeps its sessions, its memory notes and its members. Only members can open it. | <img src="docs/screenshots/04-compare.png" alt="Compare page: limitation of liability for Blue Harbor Logistics and Copperline Hardware, as a cited table with a playbook assessment and the clauses side by side" width="420"><br>**4. Compare:** the question is split into one sub-question per party. Every cell is cited and fact-checked, the answer is assessed against the playbook, and the cited clauses are shown side by side. |
+
 ---
 
 ## Architecture
@@ -453,5 +462,5 @@ backend/tests/          unit · db · live · eval
 frontend/src/           pages (Library, Viewer, Chat, Compare, Eval) · components (CitedAnswer, PdfView) · api
 frontend/e2e/           Playwright smoke test
 data/                   generators + generated contracts, amendments, playbook, eval/golden.json
-docs/                   eval-results.md (+ .json)
+docs/                   eval-results.md (+ .json), infra.md, screenshots/
 ```
