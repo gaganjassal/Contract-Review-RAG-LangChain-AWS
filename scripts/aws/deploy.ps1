@@ -58,7 +58,7 @@ function Step-Web {
     # config.json is owned by Terraform: never delete or overwrite it from here.
     Invoke-Checked { aws s3 sync "$Root/frontend/dist" "s3://$site" --delete --exclude config.json --only-show-errors } "s3 sync"
     $dist = Get-TfOutput $TfFull "distribution_id"
-    Invoke-Checked { aws cloudfront create-invalidation --distribution-id $dist --paths "/*" --output none } "invalidation"
+    Invoke-Checked { aws cloudfront create-invalidation --distribution-id $dist --paths "/*" | Out-Null } "invalidation"
 }
 
 function Step-Wait {

@@ -13,14 +13,14 @@ param([Parameter(Mandatory)][string]$Email, [switch]$Editor)
 
 $pool = Get-TfOutput $TfFull "user_pool_id"
 $Email = $Email.Trim().ToLowerInvariant()
-aws cognito-idp admin-get-user --user-pool-id $pool --username $Email --output none 2>$null
+aws cognito-idp admin-get-user --user-pool-id $pool --username $Email 2>$null | Out-Null
 if ($LASTEXITCODE -eq 0) {
     Write-Host "Already a user; not inviting again."
 } else {
     Invoke-Checked {
         aws cognito-idp admin-create-user --user-pool-id $pool --username $Email `
             --user-attributes "Name=email,Value=$Email" "Name=email_verified,Value=true" `
-            --desired-delivery-mediums EMAIL --output none
+            --desired-delivery-mediums EMAIL | Out-Null
     } "admin-create-user"
     Write-Host "Invited: Cognito has emailed a temporary password."
 }

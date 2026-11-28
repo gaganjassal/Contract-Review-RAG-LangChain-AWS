@@ -55,7 +55,7 @@ $contract = "SMOKE-$($rand.ToUpper())"
 try {
     Invoke-Checked {
         aws cognito-idp admin-create-user --user-pool-id $pool --username $email --message-action SUPPRESS `
-            --user-attributes "Name=email,Value=$email" "Name=email_verified,Value=true" --output none
+            --user-attributes "Name=email,Value=$email" "Name=email_verified,Value=true" | Out-Null
     } "create smoke user"
     Invoke-Checked { aws cognito-idp admin-set-user-password --user-pool-id $pool --username $email --password $password --permanent } "set password"
     Invoke-Checked { aws cognito-idp admin-add-user-to-group --user-pool-id $pool --username $email --group-name $group } "add to editors"

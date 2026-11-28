@@ -38,7 +38,7 @@ $value = @{
 $tmp = New-TemporaryFile
 try {
     [IO.File]::WriteAllText($tmp, $value, (New-Object Text.UTF8Encoding $false))
-    Invoke-Checked { aws secretsmanager put-secret-value --secret-id $name --secret-string "file://$tmp" --output none } "put-secret-value"
+    Invoke-Checked { aws secretsmanager put-secret-value --secret-id $name --secret-string "file://$tmp" | Out-Null } "put-secret-value"
 } finally {
     Remove-Item $tmp -Force
 }
