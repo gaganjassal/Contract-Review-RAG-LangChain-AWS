@@ -1,5 +1,101 @@
 # ContractReview — Contract Analysis & Legal Research Workbench
 
+**Cited answers about a whole contract library in seconds, every claim fact-checked against the clause it quotes. Questions that take a lawyer hours of reading get answered with a link to the exact wording, and no personal name ever reaches the model provider.**
+
+A contract-review workbench for an in-house legal team. It runs locally with Docker, or as a full AWS stack deployed and destroyed by a GitHub Actions pipeline: Python with FastAPI, LangChain and Claude on the back end, and a React app on the front end.
+
+## Contents
+
+- [Business case study](#business-case-study)
+- [Overview](#overview)
+- [Key features](#key-features)
+- [Status](#status)
+- [See it working](#see-it-working)
+- [Tech stack](#tech-stack)
+- [Prerequisites](#prerequisites)
+- [Run it locally](#run-it-locally)
+- [Deploy to AWS](#deploy-to-aws)
+- [API](#api)
+- [Tests](#tests)
+- [Cost](#cost)
+- [Architecture](#architecture)
+- [Concepts, explained](#concepts-explained)
+- [Hardening backlog](#hardening-backlog)
+- [Synthetic data](#synthetic-data)
+- [Repository layout](#repository-layout)
+
+## Business case study
+
+> Corvane Industries is a fictional company, and every contract in this repo is synthetic. The operating figures below are illustrative assumptions for a mid-sized company's legal team, not real data. The figures under **What the workbench delivers today** are measured.
+
+### Situation
+
+Corvane's legal team of **six lawyers** manages about **400 contracts**: master services agreements, NDAs and employment agreements, many changed by later amendments. Most of their week goes to three kinds of request:
+
+| Type | Example | Today |
+|---|---|---|
+| **Lookups** | "What's our liability cap with Northwind?" | Find the right contract, then the latest amendment, then the clause. **30–60 minutes.** |
+| **Comparisons** | "How do Blue Harbor's and Copperline's liability caps compare with our playbook?" | Read both contracts side by side and check the firm's playbook by hand. **Half a day.** |
+| **Matter questions** | "Remind me what we agreed about the Northwind renewal." | Notes are scattered across email and documents, so context is rebuilt every time. |
+
+Every answer has to **cite the exact clause**. When an amendment changes a clause, only that clause may change, and the old wording must stay on record. Contracts name employees and signatories, so personal data can't be sent to a third-party model provider as it is.
+
+### Task
+
+Build a working workbench that:
+
+1. **Answers questions about the whole library in plain language**, citing the clause behind every statement.
+2. **Never trusts an uncited or unsupported claim**: it checks each claim against its source, and says when the contracts don't answer the question.
+3. **Keeps a full version history**, so an amendment replaces only the clauses it names.
+4. **Compares parties against the firm's playbook** in one table.
+5. **Remembers each legal matter** across sessions, visible only to the matter's members.
+6. **Keeps personal data away from the model provider**, and proves every retrieval stage is worth its cost with measurements.
+
+### Action
+
+- **A versioned clause store.** Contracts in PDF, DOCX or Markdown are split at clause headings. Each chunk gets a stable, versioned ID (`MSA-SKYLARK-001::v2::c0`), so an amendment supersedes only the clauses it names and the earlier wording stays queryable.
+- **Hybrid search, kept only where measured.** Vector and keyword (BM25) search are fused, then a cross-encoder reranks the shortlist. A benchmark showed vector search alone misses identifiers such as escrow reference `3165`; with reranking, all 9 identifier queries rank the right contract first.
+- **Cited, fact-checked answers.** Claude answers from numbered excerpts. Every `[doc N]` maps back to a clause, and a Chain-of-Verification step checks each claim against its excerpt and rewrites the answer if a claim isn't supported.
+- **Comparisons and the playbook.** A comparison question is split into one sub-question per party, each searched separately, and answered as one cited table assessed against the firm's playbook.
+- **Matter memory.** With Claude's Memory Tool, the model decides what to remember about a matter. The notes carry over to new sessions, and only the matter's members can open them.
+- **Personal data stays home.** Microsoft Presidio replaces names, emails and phone numbers with tokens before any model call, and swaps them back in the answer, even mid-stream.
+- **Measured, deployable and disposable.** A 30-question golden set scores retrieval and answer quality with token-level cost. Terraform builds a 71-resource AWS stack (CloudFront, Cognito, ECS Fargate, RDS with pgvector, Bedrock) that a GitHub Actions pipeline deploys, smoke-tests and destroys.
+
+### Result
+
+**What the workbench delivers today (measured)**
+
+- **97% answer accuracy** (29 of 30 golden questions) and **99% faithfulness**: claims supported by the clauses they cite.
+- **Retrieval:** the right clause ranked first for **85%** of questions, and in the top 5 for **100%**, up from 65% and 87% with vector search alone.
+- **About $0.05 per question** in model costs. A full evaluation run of 271 Claude calls costs about $3.
+- **Exactly the 23 real people** in the library are replaced by tokens before any model call, and no common contract words are mistaken for names.
+- **Deployed in ~16 minutes** by the pipeline (after a one-time bootstrap of the state bucket and deploy roles); smoke-tested in a real browser, then destroyed with nothing billable left behind.
+- **225 automated tests**, including upload → ask → click the citation → see the clause highlighted in the original PDF.
+
+**Projected business impact (targets to confirm in a pilot)**
+
+| Metric | Today | Target |
+|---|---|---|
+| Clause lookup | 30–60 minutes | **Under a minute**, with the citation one click away |
+| Two-party comparison against the playbook | Half a day | **Minutes** for a cited first draft a lawyer reviews |
+| Lawyer time on routine lookups and comparisons | most of the week | **Cut by half or more** |
+| Personal data sent to the model provider | — | **None**: names are tokenised before every call |
+| Model cost per question | — | **About $0.05** (measured) |
+
+This frees lawyers for negotiation and judgement calls, with every answer still traceable to the wording that supports it.
+
+### Lessons learned and next steps
+
+- **Measure every retrieval stage.** Keyword search on its own made results slightly *worse*; it only paid off once the reranker could re-sort what it found. Fusion weights and reranking depth were both changed because of the benchmark.
+- **Give the fact-checker the context a lawyer has.** The first version of the checker flagged 8 claims, but only 1 was a real error: it didn't know Corvane is "the Customer". After that fix it flagged 2 of 77 claims, both genuine.
+- **Test PII redaction against real wording.** The off-the-shelf name detector tagged "Deliverables" and "Financial Controller" as people. Name-shaped filtering and a list of known signatories fixed it.
+- **Make observability fail loudly.** Tracing silently recorded nothing at first, and LangChain's own spans leaked names. The app now refuses to start with a bad tracing key, and every span is scrubbed.
+- **Before production:** set timeouts on model calls, pin Python dependencies, add rate limiting, alarms and a narrower deploy role (see the [Hardening backlog](#hardening-backlog)), then run a pilot to measure the targets above.
+
+---
+
+## Overview
+
 > **Stack:** Python 3.12 · FastAPI · LangChain LCEL · Anthropic Claude · PostgreSQL + pgvector · BM25 · cross-encoder reranking · Presidio · LangSmith · React + Vite + TypeScript · Docker · Terraform on AWS (ECS Fargate, RDS, CloudFront, Cognito, Bedrock)
 
 A legal team holds hundreds of contracts and amendments. Answering *"what's our indemnity cap with vendor X, and how does it compare to vendor Y?"* means hours of reading, and the answer has to **cite the exact clause**. When an amendment changes a clause, **only that clause** may change, and the old wording must stay on record.
@@ -46,6 +142,17 @@ Fixes that raise the overall score most:
 Not applicable: ML model. Scored with [docs/project-maturity.md](docs/project-maturity.md) on 2026-11-28 at `84443ab`; every assessment is kept as a `maturity/*` git tag.
 <!-- project-maturity:end -->
 
+## Key features
+
+- **Cited answers, checked before you see them.** Every statement carries a `[doc N]` citation, and a verification step checks each claim against the clause it cites, rewriting the answer if one isn't supported.
+- **One click to the source.** Clicking a citation opens the original PDF with the clause highlighted, plus every earlier wording of that clause.
+- **Amendments change only what they name.** Contracts are stored clause by clause with versioned IDs, so an amendment supersedes just its clauses and the old wording stays on record.
+- **Comparisons against the playbook.** "How do Blue Harbor's and Copperline's liability caps compare?" becomes one cited table, assessed against the firm's negotiation playbook.
+- **Memory per legal matter.** The model keeps notes on each matter across sessions, and only the matter's members can open them.
+- **No personal names reach the model provider.** Names, emails and phone numbers are swapped for tokens before every call and restored in the answer.
+- **Measured, not guessed.** A 30-question golden set scores retrieval and answers (97% accuracy) and meters every token, and each retrieval stage stays only because a benchmark proved it.
+- **Deploy, demo, destroy.** A GitHub Actions pipeline builds the whole AWS stack in ~16 minutes, tests it in a real browser and tears it down to zero cost.
+
 ## Status
 
 | Phase | Scope | State |
@@ -53,7 +160,7 @@ Not applicable: ML model. Scored with [docs/project-maturity.md](docs/project-ma
 | 1. Foundation, ingestion & cited RAG | Loaders, clause-aware chunking, versioned pgvector store, LCEL `/ask` with citations + refusal guard | ✅ merged |
 | 2. Advanced retrieval & context engineering | Hybrid BM25 + vector, cross-encoder rerank, parent clauses, multi-query, decomposition, CoVe, conversational RAG, prompt caching, Memory Tool, context management, skill packs | ✅ merged |
 | **3. Web frontend, PII safety & RAG eval** | React app (library, PDF viewer with clause highlight, streaming chat, compare, eval dashboard), Presidio PII redaction with a token vault, LangSmith tracing with release tags, golden-set RAG evaluation, skill A/B | ✅ merged |
-| **4. AWS full deployment** | Terraform: VPC, ECS Fargate, RDS pgvector, S3, CloudFront, Cognito, Bedrock; sign-in with contract editors and matter membership; GitHub OIDC deploy; one-command deploy → demo → destroy | ✅ this PR |
+| **4. AWS full deployment** | Terraform: VPC, ECS Fargate, RDS pgvector, S3, CloudFront, Cognito, Bedrock; sign-in with contract editors and matter membership; GitHub OIDC deploy; one-command deploy → demo → destroy | ✅ merged; deployed, smoke-tested and destroyed through the pipeline |
 
 ## See it working
 
@@ -64,7 +171,216 @@ Captured from the full stack deployed to AWS (CloudFront, Cognito, ECS Fargate, 
 | <img src="docs/screenshots/01-sign-in.png" alt="Cognito hosted sign-in page asking for email and password" width="420"><br>**1. Sign in:** Cognito's hosted page. Only invited users get in, and the first admin is invited by the deploy. | <img src="docs/screenshots/02-library.png" alt="Contract library listing 40 contracts with counterparty, type, effective date, version and clause count" width="420"><br>**2. Contract library:** the 40 seeded contracts with version and clause counts. Editors can upload a contract or an amendment, or delete one. |
 | <img src="docs/screenshots/03-chat.png" alt="Chat page for the northwind-renewal matter, showing the session, matter memory and members panel" width="420"><br>**3. Chat per matter:** each legal matter keeps its sessions, its memory notes and its members. Only members can open it. | <img src="docs/screenshots/04-compare.png" alt="Compare page: limitation of liability for Blue Harbor Logistics and Copperline Hardware, as a cited table with a playbook assessment and the clauses side by side" width="420"><br>**4. Compare:** the question is split into one sub-question per party. Every cell is cited and fact-checked, the answer is assessed against the playbook, and the cited clauses are shown side by side. |
 
----
+## Tech stack
+
+| Layer | Technology | Role |
+|---|---|---|
+| Models | Anthropic Claude (Sonnet 5.5 answers, Haiku 5.5 helpers, Opus 5.5 checks), Claude on Bedrock as fallback | Answers, query rewriting, claim checks, evaluation judges |
+| RAG | LangChain LCEL, `anthropic` SDK | Chains, citations, Chain-of-Verification, Memory Tool, prompt caching |
+| Retrieval | PostgreSQL 16 + pgvector, BM25, cross-encoder `ms-marco-MiniLM-L-6-v2` | Vector + keyword search, fused with RRF, then reranked |
+| Embeddings | OpenAI `text-embedding-3-small` locally, Bedrock Titan v2 on AWS, a hashing embedder offline | Clause search |
+| Privacy | Microsoft Presidio + spaCy | Personal data replaced by tokens before every model call |
+| API | FastAPI, Uvicorn, Server-Sent Events | Upload, ask, compare, streaming chat, evaluation |
+| Front end | React 18, TypeScript, Vite, react-pdf, Recharts | Library, PDF viewer with highlights, chat, compare, eval dashboard |
+| Observability | LangSmith | One trace per request with tokens and USD per call |
+| Infrastructure | Terraform on AWS: CloudFront, Cognito, ALB, ECS Fargate, RDS, S3, Secrets Manager, Bedrock | The deployed stack (71 resources) |
+| CI/CD | GitHub Actions with OIDC | Tests, lint, gitleaks, tflint, checkov; deploy, smoke and destroy runs |
+| Tooling | pytest, pgserver, Vitest, Playwright, ruff, Docker Compose | Tests and local runs |
+
+## Prerequisites
+
+| | |
+|---|---|
+| Python | 3.12 (`requires-python >=3.12,<3.13`) |
+| Node.js | 22 or later, for the web app |
+| Disk space | about 3 GB for the virtual environment (CPU PyTorch, the reranker and spaCy) |
+| Docker | optional: Docker Desktop, or Docker in WSL, for Option A |
+| Anthropic API key | for real answers. Without one, the offline mode uses a scripted model |
+| OpenAI API key | for embeddings locally. Without one, use the built-in hashing embedder |
+| LangSmith key | optional, for tracing |
+| For AWS | an AWS account and CLI profile, Terraform 1.11+, the GitHub CLI (`gh`), and the repo on GitHub |
+
+No API key is needed to run the tests.
+
+## Run it locally
+
+### Option A — Docker Compose (recommended)
+
+```powershell
+Copy-Item .env.example .env   # then fill in ANTHROPIC_API_KEY and OPENAI_API_KEY
+```
+
+```powershell
+docker compose up -d --build
+```
+
+```powershell
+.\.venv\Scripts\python backend\scripts\seed.py
+```
+
+Open the app at http://localhost:8080 (nginx serves the React build and forwards `/api` to the API). The API image bakes in the reranker model (no download at startup). It is ~2.4 GB, mostly CPU PyTorch; an ONNX reranker would make it much smaller (planned as a separate change). On WSL, keep a WSL terminal open: WSL shuts the distro (and Docker) down shortly after the last WSL session ends.
+
+### Option B — no Docker (Windows-friendly)
+
+`pgserver` (a dev dependency) runs a local PostgreSQL + pgvector from pip:
+
+```powershell
+py -3.12 -m venv .venv
+```
+
+```powershell
+.\.venv\Scripts\python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+```
+
+```powershell
+.\.venv\Scripts\python -m pip install -e "backend[dev,rerank]"
+```
+
+```powershell
+.\.venv\Scripts\python -c "import pgserver; print(pgserver.get_server('.pgdata', cleanup_mode=None).get_uri())"
+```
+
+Put the printed URI in `.env` as `DATABASE_URL`, then:
+
+```powershell
+cd backend; ..\.venv\Scripts\python -m uvicorn app.main:app --port 8000
+```
+
+No API keys yet? Set `LLM_PROVIDER=fake`, `EMBEDDINGS_PROVIDER=hashing` and `RERANKER=none` to run fully offline (answers are canned, but ingestion, versioning, retrieval and citations are real).
+
+Then start the web app (Vite forwards `/api` to the API on port 8000; set `API_TARGET` to change that):
+
+```powershell
+cd frontend; npm install; npm run dev
+```
+
+Or skip all setup and try the UI offline: this starts a throwaway database with the corpus loaded and a scripted LLM, with no keys and no cost. Then run `npm run dev` with `API_TARGET=http://localhost:8765`.
+
+```powershell
+.\.venv\Scripts\python backend\scripts\e2e_server.py --port 8765 --seed
+```
+
+### Try it
+
+With the API running on port 8000 and real keys set, the scripted matter demo runs a 10-turn conversation and then a recall question in a new session. It exits non-zero if any answer is uncited.
+
+```powershell
+.\.venv\Scripts\python backend\scripts\demo_matter.py
+```
+
+The [API](#api) section has `curl` examples for each endpoint.
+
+## Deploy to AWS
+
+The pipeline is the normal way to deploy. Only a one-time bootstrap runs from your PC, because the pipeline can't sign in to AWS before its roles exist. The full runbook, costs and security notes are in [`docs/infra.md`](docs/infra.md).
+
+**1. One time, from a PC** (creates the state bucket and the GitHub plan and deploy roles, then copies the role ARNs and API keys into GitHub secrets without printing them):
+
+```powershell
+$env:AWS_PROFILE = "<your profile>"
+```
+
+```powershell
+./scripts/aws/bootstrap.ps1
+```
+
+```powershell
+./scripts/aws/github-secrets.ps1
+```
+
+```powershell
+gh secret set ADMIN_EMAIL
+```
+
+`ADMIN_EMAIL` is optional: that address is invited as a contract editor on every deploy.
+
+**2. Then from GitHub: Actions → AWS → Run workflow** on `main`, and type the action again in `confirm`:
+
+| Action | What it does |
+|---|---|
+| `deploy` | Builds and pushes the image, applies Terraform (71 resources), uploads the web app, waits until healthy, loads the sample library, invites `ADMIN_EMAIL`, then runs the smoke test. About 16 minutes |
+| `smoke` | API checks through CloudFront plus browser tests against the deployed site |
+| `add-user` | Invites an email, optionally as a contract editor |
+| `destroy` | `terraform destroy`, then proves nothing billable is left. About 7 minutes |
+
+Every pull request also gets a `terraform plan` comment. The app URL is the CloudFront domain printed at the end of `deploy`.
+
+## API
+
+Interactive docs at http://localhost:8000/docs when the API runs locally. On AWS every call needs a Cognito ID token (`Authorization: Bearer …`), except `/health`.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /documents` | Upload a contract (v1) or amendment (v2+). Optional form fields override the parsed header |
+| `GET /documents` · `GET /documents/{id}` · `DELETE /documents/{id}` | List · version history and every chunk · delete |
+| `POST /ask` | Cited, verified answer. Comparison questions are decomposed automatically |
+| `POST /compare` | Always decomposes; answers with a comparison table |
+| `POST /chat` | One chat turn as **Server-Sent Events**: `session`, `context`, `token`…, `memory`, `verified`, `done`. Send `matter_id` to start, `session_id` to continue |
+| `POST /sessions` · `GET /sessions/{id}` | Create a session · its turns and the matter's memory files |
+| `GET /matters` · `GET /matters/{matter_id}/members` | Matters you belong to · a matter's members |
+| `POST /matters/{matter_id}/members` · `DELETE /matters/{matter_id}/members/{email}` | Add or remove a member (owner only) |
+| `GET /matters/{matter_id}/memory` | What the model has remembered about a matter |
+| `GET /documents/{id}/clauses` · `GET /documents/{id}/file?version=n` | Clauses with every version's wording · the original uploaded file |
+| `POST /eval/run` · `GET /eval/runs` · `GET /eval/runs/{id}` · `GET /eval/golden` | Start an evaluation in the background (`retrieval`, `generation`, `skills`, `full`; editors only) · past runs · the golden questions |
+| `GET /me` | The signed-in user and whether they're a contract editor |
+| `GET /health` | Database, providers, retrieval mode, reranker, playbook, PII redaction, tracing |
+
+`/ask`, `/compare` and `/chat` accept per-request overrides: `mode` (`vector`/`hybrid`), `rerank`, `multi_query`, `parent`, `verify`, `k`, and filters `contract_id`, `vendor`, `doc_type`.
+
+Examples (local, `AUTH_MODE=off`):
+
+```powershell
+curl.exe -X POST http://localhost:8000/ask -H "Content-Type: application/json" -d '{\"question\": \"Which contract has escrow deposit reference 8197?\"}'
+```
+
+```powershell
+curl.exe -X POST http://localhost:8000/compare -H "Content-Type: application/json" -d '{\"question\": \"Compare the indemnity caps of Northwind and Skylark\"}'
+```
+
+```powershell
+curl.exe -N -X POST http://localhost:8000/chat -H "Content-Type: application/json" -d '{\"matter_id\": \"northwind-renewal\", \"question\": \"Remember that the client risk appetite is low.\"}'
+```
+
+## Tests
+
+```powershell
+cd backend; ..\.venv\Scripts\python -m pytest -m "not live"
+```
+
+```powershell
+cd backend; ..\.venv\Scripts\python -m pytest -m live
+```
+
+```powershell
+cd frontend; npm test
+```
+
+```powershell
+cd frontend; npx playwright test
+```
+
+| Suite | What it proves | Needs |
+|---|---|---|
+| unit (141) | chunk IDs, splits, amendments, citations · RRF, BM25, clause merging · decomposition (incl. "which … or …"), multi-query, follow-up rewrite · 12 skill-router fixtures · CoVe · PII recognizers, token determinism, no false positives on contract words, streaming restore, redacting wrapper · tracing fails loudly and scrubs payloads · metrics with nDCG cross-checked against scikit-learn | nothing |
+| `db` (60) | versioned CRUD · hybrid retrieval, filters (vendor spelling-insensitive), rerank, parents, BM25 rebuild · Memory Tool · `/chat`, `/compare` · **no signatory name reaches the LLM or the stored history** · original files and clause history · eval runs through the API, one at a time; skill A/B and optimisation round | pgserver or `TEST_DATABASE_URL` |
+| `live` (13) | Phase 1 smoke · identifiers · follow-ups · prompt cache · memory across sessions · `/compare` · eval gate: **hybrid + rerank beats vector-only on recall@5**, identifiers ranked first, decomposition completes comparisons | OpenAI + Anthropic keys |
+| Vitest (8) | citation markers become clickable chips (single, grouped, invalid, memory), Markdown tables keep their chips, SSE parsing across chunk boundaries | nothing |
+| Playwright (1) | upload a PDF → ask in chat → click the citation → the original PDF opens with the clause highlighted | runs its own offline backend |
+| Playwright deployed (2) | against the AWS stack: a visitor without a session is sent to Cognito sign-in; a signed-in editor uses the library, viewer and upload end to end | a deployed stack (`smoke.ps1 -Ui`) |
+
+CI (GitHub Actions) runs gitleaks; backend lint and tests against a pgvector service container; frontend type-check, Vitest and build; and the Playwright smoke test. Tests never touch `DATABASE_URL`, so your dev data is safe.
+
+## Cost
+
+| What | Cost | Notes |
+|---|---|---|
+| One question | **about USD 0.05** | Claude inference, measured on the eval run (all-Opus); the current Sonnet/Haiku/Opus split should be cheaper but isn't re-measured |
+| Full evaluation run | **about USD 3** | 271 Claude calls, 1.28M tokens (mostly cache reads); capped by `EVAL_MAX_TOKENS` (default 2M) |
+| AWS stack while deployed | **about USD 0.18 an hour** (~USD 4.30 a day) | NAT, Fargate, ALB, Bedrock endpoint, RDS; estimated from list prices, model usage extra. Breakdown in [`docs/infra.md`](docs/infra.md#cost) |
+| AWS stack after `destroy` | **USD 0** | Only the bootstrap state bucket and roles remain, free while idle |
+| Tests and CI | **free** | They never call a paid model |
+
+To spend less: prompt caching already makes the ~6K-token playbook cost a twentieth on repeat questions; move tasks to cheaper models with `ANTHROPIC_TASK_MODELS`; turn off `VERIFY_ANSWERS` or `MULTI_QUERY` for drafts; and destroy the AWS stack after each demo.
 
 ## Architecture
 
@@ -101,7 +417,24 @@ Inside the API, one request flows like this:
    LangSmith (optional): one trace per request, release-tagged, inputs/outputs PII-scrubbed
 ```
 
----
+### Where do I change…?
+
+| I want to… | Edit |
+|---|---|
+| Change the firm's negotiation playbook | [`data/playbook.md`](data/playbook.md) (path in `PLAYBOOK_PATH`) |
+| Change review rules for a contract type | skill packs in [`backend/app/agents/skills.py`](backend/app/agents/skills.py) |
+| Change how answers are worded or cited | [`backend/app/agents/prompts.py`](backend/app/agents/prompts.py) |
+| Move one task to a different Claude model | `ANTHROPIC_TASK_MODELS` in `.env`, e.g. `{"verify_claims": "claude-sonnet-5-5"}` |
+| Tune retrieval (weights, k, reranker, relevance floor) | `VECTOR_WEIGHT`, `RETRIEVAL_K`, `RERANKER`, `MIN_RELEVANCE` in `.env`; code in [`retrieval.py`](backend/app/services/retrieval.py) |
+| Support another file type | [`backend/app/services/loaders.py`](backend/app/services/loaders.py) |
+| Recognise more kinds of personal data | [`backend/app/services/pii.py`](backend/app/services/pii.py) |
+| Add an endpoint | a router in [`backend/app/api/`](backend/app/api), included in [`main.py`](backend/app/main.py) |
+| Add a screen to the web app | [`frontend/src/pages`](frontend/src/pages), routed in [`App.tsx`](frontend/src/App.tsx) |
+| Add evaluation questions | [`data/build_golden_set.py`](data/build_golden_set.py) |
+| Change model prices in the cost report | [`backend/app/core/usage.py`](backend/app/core/usage.py) |
+| Change the AWS stack | [`infra/terraform/envs/full/main.tf`](infra/terraform/envs/full/main.tf) and its [`modules`](infra/terraform/modules) |
+
+Every setting is listed with its default in [`.env.example`](.env.example) and [`backend/app/core/config.py`](backend/app/core/config.py).
 
 ## Concepts, explained
 
@@ -367,130 +700,6 @@ An honest note: on questions phrased in normal language (e.g. *"What does the SC
 - **Why it matters.** The full stack costs about USD 0.18 an hour, and only while a demo is running.
 - **Checks.** `terraform fmt` / `validate`, `tflint` and `checkov` run in CI; every `checkov` exception is written next to its resource with the reason.
 - **Code and runbook.** [`infra/terraform`](infra/terraform), [`scripts/aws`](scripts/aws), [`docs/infra.md`](docs/infra.md)
-
----
-
-## Run it locally
-
-### Option A — Docker Compose (recommended)
-
-```powershell
-Copy-Item .env.example .env   # then fill in ANTHROPIC_API_KEY and OPENAI_API_KEY
-```
-
-```powershell
-docker compose up -d --build
-```
-
-```powershell
-.\.venv\Scripts\python backend\scripts\seed.py
-```
-
-Open the app at http://localhost:8080 (nginx serves the React build and forwards `/api` to the API). The API image bakes in the reranker model (no download at startup). It is ~2.4 GB, mostly CPU PyTorch; an ONNX reranker would make it much smaller (planned as a separate change). On WSL, keep a WSL terminal open: WSL shuts the distro (and Docker) down shortly after the last WSL session ends.
-
-### Option B — no Docker (Windows-friendly)
-
-`pgserver` (a dev dependency) runs a local PostgreSQL + pgvector from pip:
-
-```powershell
-py -3.12 -m venv .venv
-```
-
-```powershell
-.\.venv\Scripts\python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-```
-
-```powershell
-.\.venv\Scripts\python -m pip install -e "backend[dev,rerank]"
-```
-
-```powershell
-.\.venv\Scripts\python -c "import pgserver; print(pgserver.get_server('.pgdata', cleanup_mode=None).get_uri())"
-```
-
-Put the printed URI in `.env` as `DATABASE_URL`, then:
-
-```powershell
-cd backend; ..\.venv\Scripts\python -m uvicorn app.main:app --port 8000
-```
-
-No API keys yet? Set `LLM_PROVIDER=fake`, `EMBEDDINGS_PROVIDER=hashing` and `RERANKER=none` to run fully offline (answers are canned, but ingestion, versioning, retrieval and citations are real).
-
-Then start the web app (Vite forwards `/api` to the API on port 8000; set `API_TARGET` to change that):
-
-```powershell
-cd frontend; npm install; npm run dev
-```
-
-Or skip all setup and try the UI offline: this starts a throwaway database with the corpus loaded and a scripted LLM, with no keys and no cost. Then run `npm run dev` with `API_TARGET=http://localhost:8765`.
-
-```powershell
-.\.venv\Scripts\python backend\scripts\e2e_server.py --port 8765 --seed
-```
-
-### Try it
-
-```powershell
-curl.exe -X POST http://localhost:8000/ask -H "Content-Type: application/json" -d '{\"question\": \"Which contract has escrow deposit reference 8197?\"}'
-```
-
-```powershell
-curl.exe -X POST http://localhost:8000/compare -H "Content-Type: application/json" -d '{\"question\": \"Compare the indemnity caps of Northwind and Skylark\"}'
-```
-
-```powershell
-curl.exe -N -X POST http://localhost:8000/chat -H "Content-Type: application/json" -d '{\"matter_id\": \"northwind-renewal\", \"question\": \"Remember that the client risk appetite is low.\"}'
-```
-
-```powershell
-.\.venv\Scripts\python backend\scripts\demo_matter.py
-```
-
-`demo_matter.py` runs the scripted 10-turn matter conversation and then a recall question in a new session; it exits non-zero if any answer is uncited.
-
-| Endpoint | Purpose |
-|---|---|
-| `POST /documents` | Upload a contract (v1) or amendment (v2+). Optional form fields override the parsed header |
-| `GET /documents` · `GET /documents/{id}` · `DELETE /documents/{id}` | List · version history and every chunk · delete |
-| `POST /ask` | Cited, verified answer. Comparison questions are decomposed automatically |
-| `POST /compare` | Always decomposes; answers with a comparison table |
-| `POST /chat` | One chat turn as **Server-Sent Events**: `session`, `context`, `token`…, `memory`, `verified`, `done`. Send `matter_id` to start, `session_id` to continue |
-| `POST /sessions` · `GET /sessions/{id}` | Create a session · its turns and the matter's memory files |
-| `GET /matters/{matter_id}/memory` | What the model has remembered about a matter |
-| `GET /documents/{id}/clauses` · `GET /documents/{id}/file?version=n` | Clauses with every version's wording · the original uploaded file |
-| `POST /eval/run` · `GET /eval/runs` · `GET /eval/runs/{id}` | Start an evaluation in the background (`retrieval`, `generation`, `skills`, `full`) · past runs |
-| `GET /health` | Database, providers, retrieval mode, reranker, playbook, PII redaction, tracing |
-
-`/ask`, `/compare` and `/chat` accept per-request overrides: `mode` (`vector`/`hybrid`), `rerank`, `multi_query`, `parent`, `verify`, `k`, and filters `contract_id`, `vendor`, `doc_type`. Interactive docs: http://localhost:8000/docs
-
-## Tests
-
-```powershell
-cd backend; ..\.venv\Scripts\python -m pytest -m "not live"
-```
-
-```powershell
-cd backend; ..\.venv\Scripts\python -m pytest -m live
-```
-
-```powershell
-cd frontend; npm test
-```
-
-```powershell
-cd frontend; npx playwright test
-```
-
-| Suite | What it proves | Needs |
-|---|---|---|
-| unit (141) | chunk IDs, splits, amendments, citations · RRF, BM25, clause merging · decomposition (incl. "which … or …"), multi-query, follow-up rewrite · 12 skill-router fixtures · CoVe · PII recognizers, token determinism, no false positives on contract words, streaming restore, redacting wrapper · tracing fails loudly and scrubs payloads · metrics with nDCG cross-checked against scikit-learn | nothing |
-| `db` (60) | versioned CRUD · hybrid retrieval, filters (vendor spelling-insensitive), rerank, parents, BM25 rebuild · Memory Tool · `/chat`, `/compare` · **no signatory name reaches the LLM or the stored history** · original files and clause history · eval runs through the API, one at a time; skill A/B and optimisation round | pgserver or `TEST_DATABASE_URL` |
-| `live` (13) | Phase 1 smoke · identifiers · follow-ups · prompt cache · memory across sessions · `/compare` · eval gate: **hybrid + rerank beats vector-only on recall@5**, identifiers ranked first, decomposition completes comparisons | OpenAI + Anthropic keys |
-| Vitest (8) | citation markers become clickable chips (single, grouped, invalid, memory), Markdown tables keep their chips, SSE parsing across chunk boundaries | nothing |
-| Playwright (1) | upload a PDF → ask in chat → click the citation → the original PDF opens with the clause highlighted | runs its own offline backend |
-| Playwright deployed (2) | against the AWS stack: a visitor without a session is sent to Cognito sign-in; a signed-in editor uses the library, viewer and upload end to end | a deployed stack (`smoke.ps1 -Ui`) |
-
-CI (GitHub Actions) runs gitleaks; backend lint and tests against a pgvector service container; frontend type-check, Vitest and build; and the Playwright smoke test. Tests never touch `DATABASE_URL`, so your dev data is safe.
 
 ## Hardening backlog
 
