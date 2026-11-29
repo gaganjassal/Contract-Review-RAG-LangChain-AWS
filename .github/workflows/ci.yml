@@ -59,7 +59,7 @@ jobs:
         working-directory: .
         run: |
           pip install --quiet uv
-          python -m uv pip compile backend/pyproject.toml --extra dev --extra rerank --universal \
+          python -m uv pip compile backend/pyproject.toml --extra dev --extra rerank --extra load --universal \
             --python-version 3.12 --no-header --annotation-style line -o backend/requirements.lock
           git diff --exit-code backend/requirements.lock
       - name: Lint
