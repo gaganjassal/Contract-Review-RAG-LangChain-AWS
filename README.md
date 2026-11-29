@@ -401,9 +401,9 @@ sequenceDiagram
     participant C as Claude
 
     L->>API: asks a question
-    API->>DB: load chat history, search clauses
-    DB-->>API: history + best-matching clauses
-    API->>C: question + clauses (names hidden)
+    API->>DB: load chat history, RAG search with the question's embedding
+    DB-->>API: history + clauses with the closest embeddings
+    API->>C: RAG prompt: question + clauses (names hidden)
     C-->>API: answer, streamed
     API-->>L: answer appears word by word
     API->>C: fact-check each claim
