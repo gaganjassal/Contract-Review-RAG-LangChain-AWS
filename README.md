@@ -38,7 +38,7 @@ A contract-review workbench for an in-house legal team: Python with FastAPI, Lan
 | Long chats | a live 4-turn chat re-read the whole history from the prompt cache (13,071 → 15,607 tokens at 1/20 of the input price), writing only each turn's new part |
 | Cost | **~$0.05 per question**; a full eval run (271 calls) ~$3 |
 | Privacy | exactly the **23 real people** in the library are tokenised, with no contract words mistaken for names |
-| Delivery | **~16 min** pipeline deploy, browser smoke test, destroy with nothing billable left; **225 automated tests** |
+| Delivery | **~16 min** pipeline deploy, browser smoke test, destroy with nothing billable left; **230 automated tests** |
 
 **Projected impact (targets for a pilot):** lookups from 30–60 minutes to **under a minute**; playbook comparisons from half a day to **minutes** for a cited first draft; lawyer time on routine requests **cut by half or more**; **no** personal data sent to the model.
 
