@@ -357,5 +357,12 @@
         "gain": 0.1
       }
     ]
+  },
+  "display": {
+    "overall": 3,
+    "name": "Hardened demo",
+    "rounding": "nearest whole level",
+    "exact": 2.9,
+    "tag": "maturity/3-hardened-demo"
   }
 }
