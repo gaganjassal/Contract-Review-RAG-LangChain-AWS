@@ -390,9 +390,77 @@ The deployed stack on AWS. Interactive versions with copy and export: [`docs/arc
 
 ### One chat turn, end to end
 
-<p align="center"><img src="docs/request-flow.png" alt="A lawyer's question goes to the API as POST /chat. The API loads the session history, rewrites a follow-up into a standalone question, runs hybrid pgvector and BM25 search with reranking, routes a skill pack, and Claude streams a cited answer that can read and write matter memory. A Chain-of-Verification step checks each claim, then citations are resolved and the turn is appended to Postgres. Every model call passes through PII redaction to Claude, with Bedrock as the fallback, and the browser receives the answer as server-sent events." width="900"></p>
+A sequence diagram of one `POST /chat`, from [`backend/app/agents/chat.py`](backend/app/agents/chat.py). Time runs downwards; solid arrows are calls, dashed arrows are replies. The browser receives each stage as a server-sent event (`session`, `context`, `token`, `memory`, `verified`, `done`), so the answer appears while Claude is still writing. Boxes marked `opt` or `alt` happen only when needed.
 
-What happens to one question, step by step, in [`backend/app/agents/chat.py`](backend/app/agents/chat.py). The browser gets each stage as a server-sent event (`session`, `context`, `token`, `memory`, `verified`, `done`), so the answer appears while Claude is still writing. Interactive versions: [`docs/request-flow.html`](docs/request-flow.html) (light) and [`docs/request-flow-dark.html`](docs/request-flow-dark.html) (dark); the spec is [`docs/request-flow.json`](docs/request-flow.json).
+```mermaid
+sequenceDiagram
+    autonumber
+    actor L as Lawyer (browser)
+    participant API as API: POST /chat
+    participant DB as PostgreSQL + pgvector
+    participant E as Embeddings
+    participant C as Claude (Anthropic API)
+
+    Note over API,C: Every model call: names → tokens first (PII redaction), 120 s timeout and retries,<br/>then Bedrock as the fallback on outages. Names are restored in the reply.
+
+    L->>API: question + matter
+    API->>DB: load session and past turns
+    DB-->>API: history
+    API-->>L: SSE session
+
+    opt Follow-up question
+        API->>C: rewrite as a standalone question (Sonnet)
+        C-->>API: standalone question
+    end
+
+    rect rgba(127, 127, 127, 0.08)
+        Note over API,E: Hybrid retrieval
+        opt Comparison ("compare A and B")
+            API->>C: split into one sub-question per party (Haiku)
+            C-->>API: sub-questions
+        end
+        API->>E: embed the question
+        E-->>API: query vector
+        API->>DB: vector search (pgvector)
+        DB-->>API: nearest clauses
+        Note over API: BM25 keyword search, RRF fusion,<br/>cross-encoder rerank, expand to whole clauses
+    end
+
+    opt Keywords don't pick a skill pack
+        API->>C: classify contract type (Haiku)
+        C-->>API: NDA, MSA, employment or general
+    end
+    API-->>L: SSE context (standalone question, skill, clauses)
+
+    API->>C: answer with [doc N] citations (Sonnet, cached playbook + history)
+    loop While Claude writes
+        C-->>API: text chunk
+        API-->>L: SSE token
+        opt Claude uses the Memory Tool
+            C->>API: view / create / edit a memory file
+            API->>DB: read or write the matter's memory
+            API-->>L: SSE memory
+            API->>C: tool result
+        end
+    end
+
+    rect rgba(127, 127, 127, 0.08)
+        Note over API,C: Chain-of-Verification (fact-check)
+        API->>C: extract the claims (Haiku)
+        C-->>API: claims with their [doc N]
+        API->>C: is each claim supported by its clause? (Opus)
+        C-->>API: verdicts
+        alt A claim is not supported
+            API->>C: revise without it (Sonnet)
+            C-->>API: corrected answer
+            API-->>L: SSE verified (corrected answer)
+        end
+    end
+
+    Note over API: [doc N] → clause IDs, refuse if nothing is cited
+    API->>DB: append the turn (history is append-only)
+    API-->>L: SSE done (answer, citations, tokens and cost)
+```
 
 Every request (`/ask`, `/compare` and `/chat`) shares the same core pipeline:
 
@@ -736,5 +804,5 @@ backend/tests/          unit · db · live · eval
 frontend/src/           pages (Library, Viewer, Chat, Compare, Eval) · components (CitedAnswer, PdfView) · api
 frontend/e2e/           Playwright smoke test
 data/                   generators + generated contracts, amendments, playbook, eval/golden.json
-docs/                   architecture and request-flow diagrams (.json spec, .png/.svg/.html), metrics.json, maturity.json, eval-results.md (+ .json), infra.md, screenshots/
+docs/                   architecture diagram (.json spec, .png/.svg/.html), metrics.json, maturity.json, eval-results.md (+ .json), infra.md, screenshots/
 ```
