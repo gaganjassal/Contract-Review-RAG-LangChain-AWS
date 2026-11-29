@@ -25,12 +25,14 @@ def main() -> None:
     m = json.loads(path.read_text(encoding="utf-8"))
     exact = float(m["result"]["overall"])
     level = min(5, max(1, int(exact + 0.5)))  # nearest whole level (2.5 rounds up)
+    name = LEVELS[level - 1]
+    slug = name.lower().replace(" / ", "-").replace(" ", "-")
     m["display"] = {
         "overall": level,
-        "name": LEVELS[level - 1],
+        "name": name,
         "rounding": "nearest whole level",
         "exact": exact,
-        "tag": f"maturity/{level}-{LEVELS[level - 1].lower().replace(' / ', '-').replace(' ', '-')}",
+        "tag": f"maturity/{level}-{slug}",
     }
     path.write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
@@ -39,8 +41,12 @@ def main() -> None:
     a, b = s.index("<!-- project-maturity:start -->"), s.index("<!-- project-maturity:end -->")
     blk = s[a:b]
     d = m["display"]
+    headline = (
+        r"\*\*Maturity: [^*]+\*\*, (?:a|the) weighted average over (\d+) areas"
+        r"(?: \([\d.]+\) rounded to the nearest level)?"
+    )
     blk = re.sub(
-        r"\*\*Maturity: [^*]+\*\*, (?:a|the) weighted average over (\d+) areas(?: \([\d.]+\) rounded to the nearest level)?",
+        headline,
         rf"**Maturity: {d['name']} ({d['overall']}/5)**, the weighted average over \1 areas "
         rf"({d['exact']:g}) rounded to the nearest level",
         blk,
@@ -49,7 +55,9 @@ def main() -> None:
         "Fixes that raise the overall score most:\n",
         "Fixes that raise the overall score most, biggest first:\n",
     )
-    blk = blk.replace("| Fix | Area | Raises overall by |\n|---|---|---|", "| Fix | Area |\n|---|---|")
+    blk = blk.replace(
+        "| Fix | Area | Raises overall by |\n|---|---|---|", "| Fix | Area |\n|---|---|"
+    )
     blk = re.sub(r"(\| [^\n]*?\| [^|\n]+→ \d/5) \| \+[\d.]+ \|", r"\1 |", blk)
     readme.write_text(s[:a] + blk + s[b:], encoding="utf-8", newline="\n")
     print(f"exact {exact:g} -> display {d['name']} ({d['overall']}/5), tag {d['tag']}")
