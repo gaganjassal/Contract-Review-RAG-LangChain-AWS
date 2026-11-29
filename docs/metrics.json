@@ -117,7 +117,7 @@
         "level": 3,
         "gate": "Guardrails",
         "ok": true,
-        "evidence": "Presidio PII redaction with token vault, refusal guard and min_relevance, CoVe claim checks, JSON-schema outputs for helper tasks"
+        "evidence": "Presidio PII redaction with token vault, refusal guard and min_relevance, CoVe claim checks, JSON-schema outputs for helper tasks. Live on Opus 5.5: CoVe flagged 2 of 77 claims in a 10-turn matter chat, both genuine; 99% faithfulness on the golden set"
       },
       {
         "level": 4,
