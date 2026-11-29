@@ -8,7 +8,19 @@ A contract-review workbench for an in-house legal team: Python with FastAPI, Lan
 
 ## Contents
 
-[Business case study](#business-case-study) · [Project metrics](#project-metrics) · [See it working](#see-it-working) · [Tech stack](#tech-stack) · [Run it locally](#run-it-locally) · [Deploy to AWS](#deploy-to-aws) · [API](#api) · [Tests](#tests) · [Cost](#cost) · [Architecture](#architecture) · [How it works](#how-it-works) · [Hardening backlog](#hardening-backlog) · [Repository layout](#repository-layout)
+- [Business case study](#business-case-study)
+- [Project metrics](#project-metrics)
+- [See it working](#see-it-working)
+- [Tech stack](#tech-stack)
+- [Run it locally](#run-it-locally)
+- [Deploy to AWS](#deploy-to-aws)
+- [API](#api)
+- [Tests](#tests)
+- [Cost](#cost)
+- [Architecture](#architecture)
+- [How it works](#how-it-works)
+- [Repository layout](#repository-layout)
+- [Hardening backlog](#hardening-backlog)
 
 ## Business case study
 
@@ -105,14 +117,17 @@ From the full stack deployed to AWS by the pipeline, then destroyed. The signed-
 
 | Layer | Technology |
 |---|---|
-| Models | Claude: Sonnet 5.5 answers, Haiku 5.5 helpers, Opus 5.5 checks; Claude on Bedrock as the fallback |
-| RAG | LangChain LCEL, `anthropic` SDK (citations, CoVe, Memory Tool, prompt caching) |
-| Retrieval | PostgreSQL 16 + pgvector, BM25, RRF, cross-encoder `ms-marco-MiniLM-L-6-v2` |
-| Embeddings | OpenAI `text-embedding-3-small` locally, Bedrock Titan v2 on AWS, a hashing embedder offline |
-| Privacy · Observability | Microsoft Presidio + spaCy · LangSmith (tokens and USD per call) |
-| API · Front end | FastAPI with Server-Sent Events · React 18, TypeScript, Vite, react-pdf, Recharts |
-| Infrastructure · CI/CD | Terraform: CloudFront, Cognito, ALB, ECS Fargate, RDS, S3, Secrets Manager, Bedrock (71 resources) · GitHub Actions with OIDC |
-| Tooling | pytest, pgserver, Vitest, Playwright, Locust, ruff, Docker Compose, uv (lockfile) |
+| Models | <ul><li>Claude Sonnet 5.5 for answers</li><li>Claude Haiku 5.5 for helper steps</li><li>Claude Opus 5.5 for checks</li><li>Claude on Bedrock as the fallback</li></ul> |
+| RAG | <ul><li>LangChain LCEL</li><li>`anthropic` SDK: citations, CoVe, Memory Tool, prompt caching</li></ul> |
+| Retrieval | <ul><li>PostgreSQL 16 + pgvector</li><li>BM25</li><li>RRF</li><li>cross-encoder `ms-marco-MiniLM-L-6-v2`</li></ul> |
+| Embeddings | <ul><li>OpenAI `text-embedding-3-small` locally</li><li>Bedrock Titan v2 on AWS</li><li>a hashing embedder offline</li></ul> |
+| Privacy | <ul><li>Microsoft Presidio + spaCy</li></ul> |
+| Observability | <ul><li>LangSmith (tokens and USD per call)</li></ul> |
+| API | <ul><li>FastAPI with Server-Sent Events</li></ul> |
+| Front end | <ul><li>React 18, TypeScript, Vite</li><li>react-pdf</li><li>Recharts</li></ul> |
+| Infrastructure | <ul><li>Terraform (71 resources): CloudFront, Cognito, ALB, ECS Fargate, RDS, S3, Secrets Manager, Bedrock</li></ul> |
+| CI/CD | <ul><li>GitHub Actions with OIDC</li></ul> |
+| Tooling | <ul><li>pytest, pgserver</li><li>Vitest, Playwright</li><li>Locust</li><li>ruff</li><li>Docker Compose</li><li>uv (lockfile)</li></ul> |
 
 ## Run it locally
 
@@ -237,12 +252,12 @@ cd frontend; npm test; npx playwright test
 
 | Suite | What it proves | Needs |
 |---|---|---|
-| unit (146) | chunk IDs, splits, amendments, citations · Claude client timeouts, retries and Bedrock fallback · RRF, BM25, clause merging · decomposition (incl. "which … or …"), multi-query, follow-up rewrite · 12 skill-router fixtures · CoVe · PII recognizers, token determinism, no false positives on contract words, streaming restore, redacting wrapper · tracing fails loudly and scrubs payloads · metrics with nDCG cross-checked against scikit-learn | nothing |
-| `db` (60) | versioned CRUD · hybrid retrieval, filters (vendor spelling-insensitive), rerank, parents, BM25 rebuild · Memory Tool · `/chat`, `/compare` · **no signatory name reaches the LLM or the stored history** · original files and clause history · eval runs through the API, one at a time; skill A/B and optimisation round | pgserver or `TEST_DATABASE_URL` |
-| `live` (13), `pytest -m live` | Phase 1 smoke · identifiers · follow-ups · prompt cache · memory across sessions · `/compare` · eval gate: **hybrid + rerank beats vector-only on recall@5**, identifiers ranked first, decomposition completes comparisons | OpenAI + Anthropic keys |
-| Vitest (8) | citation markers become clickable chips (single, grouped, invalid, memory), Markdown tables keep their chips, SSE parsing across chunk boundaries | nothing |
-| Playwright (1) | upload a PDF → ask in chat → click the citation → the original PDF opens with the clause highlighted | runs its own offline backend |
-| Playwright deployed (2) | against the AWS stack: a visitor without a session is sent to Cognito sign-in; a signed-in editor uses the library, viewer and upload end to end | a deployed stack (`smoke.ps1 -Ui`) |
+| unit (146) | <ul><li>chunk IDs, splits, amendments, citations</li><li>Claude client timeouts, retries and Bedrock fallback</li><li>RRF, BM25, clause merging</li><li>decomposition (incl. "which … or …"), multi-query, follow-up rewrite</li><li>12 skill-router fixtures</li><li>CoVe</li><li>PII recognizers, token determinism, no false positives on contract words, streaming restore, redacting wrapper</li><li>tracing fails loudly and scrubs payloads</li><li>metrics with nDCG cross-checked against scikit-learn</li></ul> | nothing |
+| `db` (60) | <ul><li>versioned CRUD</li><li>hybrid retrieval, filters (vendor spelling-insensitive), rerank, parents, BM25 rebuild</li><li>Memory Tool</li><li>`/chat`, `/compare`</li><li>**no signatory name reaches the LLM or the stored history**</li><li>original files and clause history</li><li>eval runs through the API, one at a time; skill A/B and optimisation round</li></ul> | pgserver or `TEST_DATABASE_URL` |
+| `live` (13), `pytest -m live` | <ul><li>Phase 1 smoke</li><li>identifiers</li><li>follow-ups</li><li>prompt cache</li><li>memory across sessions</li><li>`/compare`</li><li>eval gate: **hybrid + rerank beats vector-only on recall@5**, identifiers ranked first, decomposition completes comparisons</li></ul> | OpenAI + Anthropic keys |
+| Vitest (8) | <ul><li>citation markers become clickable chips (single, grouped, invalid, memory), Markdown tables keep their chips, SSE parsing across chunk boundaries</li></ul> | nothing |
+| Playwright (1) | <ul><li>upload a PDF → ask in chat → click the citation → the original PDF opens with the clause highlighted</li></ul> | runs its own offline backend |
+| Playwright deployed (2) | <ul><li>against the AWS stack: a visitor without a session is sent to Cognito sign-in; a signed-in editor uses the library, viewer and upload end to end</li></ul> | a deployed stack (`smoke.ps1 -Ui`) |
 
 CI runs gitleaks, ruff, the backend tests against pgvector, type-check, Vitest, build, Playwright, terraform validate, tflint, checkov, and checks `requirements.lock` matches `pyproject.toml`. Tests never touch `DATABASE_URL`.
 
@@ -340,24 +355,13 @@ Each technique, with the measurement behind it, is explained in **[`docs/concept
 
 | Area | Techniques |
 |---|---|
-| Ingestion | [one loader shape for PDF, DOCX, Markdown](docs/concepts.md#1-one-loader-output-for-every-file-type) · [clause-aware chunking](docs/concepts.md#2-clause-aware-chunking) · [versioned chunk IDs and amendments](docs/concepts.md#3-deterministic-versioned-chunk-ids--amendments) · [contextual chunk headers](docs/concepts.md#4-contextual-chunk-headers) |
-| Retrieval | [swappable embeddings, offline mode](docs/concepts.md#7-swappable-embeddings-and-an-offline-mode) · [hybrid vector + BM25 with RRF](docs/concepts.md#8-hybrid-retrieval-vector--bm25-fused-with-reciprocal-rank-fusion) · [cross-encoder reranking](docs/concepts.md#9-cross-encoder-reranking) · [measured: why each stage exists](docs/concepts.md#10-measured-why-each-retrieval-stage-exists) · [parent-clause expansion](docs/concepts.md#11-parent-clause-expansion) · [multi-query, decomposition, follow-up rewrite](docs/concepts.md#12-query-intelligence-multi-query-decomposition-follow-up-rewriting) |
-| Answers | [LCEL chain with citations and refusal guards](docs/concepts.md#5-lcel-rag-chain-with-citations-and-refusal-guards) · [Claude SDK and a model per task](docs/concepts.md#6-claude-through-the-anthropic-sdk) · [Chain-of-Verification](docs/concepts.md#13-chain-of-verification-cove) · [prompt caching](docs/concepts.md#14-prompt-caching) · [skill packs](docs/concepts.md#17-skill-packs) |
-| Conversations | [matter memory with the Memory Tool](docs/concepts.md#15-matter-memory-with-claudes-memory-tool) · [context management for long chats](docs/concepts.md#16-context-management-for-long-conversations) |
-| Safety and observability | [PII redaction before every LLM call](docs/concepts.md#18-pii-redaction-before-every-llm-call) · [LangSmith tracing that fails loudly](docs/concepts.md#19-langsmith-tracing-that-fails-loudly) · [token cost per trace](docs/concepts.md#26-token-cost-per-trace-in-langsmith) · [sign-in, editors and matter membership](docs/concepts.md#24-sign-in-contract-editors-and-matter-membership) |
-| Evaluation | [golden set and hand-written metrics](docs/concepts.md#21-rag-evaluation-a-golden-set-and-hand-written-metrics) · [skill A/B and prompt optimisation](docs/concepts.md#22-skill-ab-and-meta-prompt-optimisation) |
-| App and AWS | [clickable citations and clause history](docs/concepts.md#20-citations-you-can-click-original-files-and-clause-history) · [the web app](docs/concepts.md#23-the-web-app) · [one image, AWS-native providers](docs/concepts.md#25-the-same-image-aws-native-providers) · [deploy → demo → destroy](docs/concepts.md#27-infrastructure-as-code-deploy--demo--destroy) |
-
-## Hardening backlog
-
-| Gap | Why it matters |
-|---|---|
-| Streaming chat has no fallback | an Anthropic outage fails every chat turn; the Bedrock fallback covers single calls only |
-| No evals in CI | a prompt or retrieval change can lower accuracy without any check failing |
-| No prompt-injection tests | instructions planted in an uploaded contract are not tested against |
-| One API process saturates at ~2.5 questions/s | the app's own work per question rises from 1.1 s to 16 s p95 between 1 and 20 users, before model time; a 1-vCPU task saturates sooner ([`docs/slo.md`](docs/slo.md)) |
-| No load test with the real model | end-to-end latency under load, including Claude, isn't measured on the deployed stack |
-| Eval cost measured on the all-Opus run | the per-question cost with the current Sonnet/Haiku/Opus split is unknown |
+| Ingestion | <ul><li>[one loader shape for PDF, DOCX, Markdown](docs/concepts.md#1-one-loader-output-for-every-file-type)</li><li>[clause-aware chunking](docs/concepts.md#2-clause-aware-chunking)</li><li>[versioned chunk IDs and amendments](docs/concepts.md#3-deterministic-versioned-chunk-ids--amendments)</li><li>[contextual chunk headers](docs/concepts.md#4-contextual-chunk-headers)</li></ul> |
+| Retrieval | <ul><li>[swappable embeddings, offline mode](docs/concepts.md#7-swappable-embeddings-and-an-offline-mode)</li><li>[hybrid vector + BM25 with RRF](docs/concepts.md#8-hybrid-retrieval-vector--bm25-fused-with-reciprocal-rank-fusion)</li><li>[cross-encoder reranking](docs/concepts.md#9-cross-encoder-reranking)</li><li>[measured: why each stage exists](docs/concepts.md#10-measured-why-each-retrieval-stage-exists)</li><li>[parent-clause expansion](docs/concepts.md#11-parent-clause-expansion)</li><li>[multi-query, decomposition, follow-up rewrite](docs/concepts.md#12-query-intelligence-multi-query-decomposition-follow-up-rewriting)</li></ul> |
+| Answers | <ul><li>[LCEL chain with citations and refusal guards](docs/concepts.md#5-lcel-rag-chain-with-citations-and-refusal-guards)</li><li>[Claude SDK and a model per task](docs/concepts.md#6-claude-through-the-anthropic-sdk)</li><li>[Chain-of-Verification](docs/concepts.md#13-chain-of-verification-cove)</li><li>[prompt caching](docs/concepts.md#14-prompt-caching)</li><li>[skill packs](docs/concepts.md#17-skill-packs)</li></ul> |
+| Conversations | <ul><li>[matter memory with the Memory Tool](docs/concepts.md#15-matter-memory-with-claudes-memory-tool)</li><li>[context management for long chats](docs/concepts.md#16-context-management-for-long-conversations)</li></ul> |
+| Safety and observability | <ul><li>[PII redaction before every LLM call](docs/concepts.md#18-pii-redaction-before-every-llm-call)</li><li>[LangSmith tracing that fails loudly](docs/concepts.md#19-langsmith-tracing-that-fails-loudly)</li><li>[token cost per trace](docs/concepts.md#26-token-cost-per-trace-in-langsmith)</li><li>[sign-in, editors and matter membership](docs/concepts.md#24-sign-in-contract-editors-and-matter-membership)</li></ul> |
+| Evaluation | <ul><li>[golden set and hand-written metrics](docs/concepts.md#21-rag-evaluation-a-golden-set-and-hand-written-metrics)</li><li>[skill A/B and prompt optimisation](docs/concepts.md#22-skill-ab-and-meta-prompt-optimisation)</li></ul> |
+| App and AWS | <ul><li>[clickable citations and clause history](docs/concepts.md#20-citations-you-can-click-original-files-and-clause-history)</li><li>[the web app](docs/concepts.md#23-the-web-app)</li><li>[one image, AWS-native providers](docs/concepts.md#25-the-same-image-aws-native-providers)</li><li>[deploy → demo → destroy](docs/concepts.md#27-infrastructure-as-code-deploy--demo--destroy)</li></ul> |
 
 ## Repository layout
 
@@ -378,3 +382,14 @@ docs/                   concepts.md · api.md · architecture diagram (.json/.pn
 ```
 
 **Synthetic data:** `python data/generate_contracts.py` regenerates, byte for byte, 40 contracts (NDA / MSA / SOW for 10 fictional vendors plus 10 employment agreements) as `.md`, `.docx` and `.pdf`, 8 clause-level amendments and a ~6K-token playbook. Three MSAs carry an escrow deposit reference (the identifier benchmark) and every contract has signature lines (the PII tests). `python data/build_golden_set.py` derives the 30-question eval set from the same data. All companies and people are fictional.
+
+## Hardening backlog
+
+| Gap | Why it matters |
+|---|---|
+| Streaming chat has no fallback | an Anthropic outage fails every chat turn; the Bedrock fallback covers single calls only |
+| No evals in CI | a prompt or retrieval change can lower accuracy without any check failing |
+| No prompt-injection tests | instructions planted in an uploaded contract are not tested against |
+| One API process saturates at ~2.5 questions/s | the app's own work per question rises from 1.1 s to 16 s p95 between 1 and 20 users, before model time; a 1-vCPU task saturates sooner ([`docs/slo.md`](docs/slo.md)) |
+| No load test with the real model | end-to-end latency under load, including Claude, isn't measured on the deployed stack |
+| Eval cost measured on the all-Opus run | the per-question cost with the current Sonnet/Haiku/Opus split is unknown |
