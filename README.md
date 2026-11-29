@@ -38,7 +38,7 @@ A contract-review workbench for an in-house legal team: Python with FastAPI, Lan
 | Long chats | a live 4-turn chat re-read the whole history from the prompt cache (13,071 → 15,607 tokens at 1/20 of the input price), writing only each turn's new part |
 | Cost | **~$0.05 per question**; a full eval run (271 calls) ~$3 |
 | Privacy | exactly the **23 real people** in the library are tokenised, with no contract words mistaken for names |
-| Delivery | **~16 min** pipeline deploy, browser smoke test, destroy with nothing billable left; **225 automated tests** |
+| Delivery | **~16 min** pipeline deploy, browser smoke test, destroy with nothing billable left; **230 automated tests** |
 
 **Projected impact (targets for a pilot):** lookups from 30–60 minutes to **under a minute**; playbook comparisons from half a day to **minutes** for a cited first draft; lawyer time on routine requests **cut by half or more**; **no** personal data sent to the model.
 
@@ -58,38 +58,38 @@ A contract-review workbench for an in-house legal team: Python with FastAPI, Lan
 | Metric | Value | Why |
 |---|---|---|
 | **Difficulty** | Advanced (4/5) | Model-quality and data-safety constraints shape the architecture: a versioned clause store where an amendment changes only its clause, retrieval stages kept only where a benchmark proved them, Chain-of-Verification before answers ship, and PII tokenised before any model call (including streamed output and embeddings). |
-| **Depth** | Moderate (3/5) | Refusal guards, deterministic and idempotent chunk IDs, PII edge cases, auth and matter membership on every request, a Bedrock fallback and an eval token cap, each with tests. Short of Deep: no explicit timeouts on model calls, and streaming chat turns have no fallback or partial-failure handling. |
-| **Maturity** | Dev / demo (2/5) | Reproducible setup, 225 tests, a scored 30-question eval, a measured eval cost and a deploy-smoke-destroy cycle run through the pipeline meet Dev / demo. Hardened demo is blocked by model calls with no timeout set (the SDK default waits up to 10 minutes). |
-| **Scope** | 9 agents · 1 tool · 19 endpoints · ~6.5k lines Python + ~1.2k front end · ~1.5k lines Terraform (71 resources) | A RAG application with a web UI, deployed as a full AWS stack through the pipeline. Also ~2.4k lines of tests. Endpoints: 17 API routes + /me + /health. Resources from terraform plan of envs/full (bootstrap adds 11). |
+| **Depth** | Moderate (3/5) | Refusal guards, deterministic and idempotent chunk IDs, PII edge cases, auth and matter membership on every request, Claude timeouts and retries with a Bedrock fallback, and an eval token cap, each with tests. Short of Deep: streaming chat turns have no fallback or partial-failure handling, and nothing tests prompt injection. |
+| **Maturity** | Hardened demo (3/5) | CI on every push, LangSmith tracing with cost per call, timeouts and retries on every Claude client, and PII, refusal and CoVe guardrails meet Hardened demo, on top of a reproducible, pinned setup and a scored eval. Pre-production is blocked by a single environment, no load test with the real model, no evals in CI and no prompt-injection tests. |
+| **Scope** | 9 agents · 1 tool · 19 endpoints · ~6.6k lines Python + ~1.2k front end · ~1.5k lines Terraform (71 resources) | A RAG application with a web UI, deployed as a full AWS stack through the pipeline. Also ~2.7k lines of tests. Endpoints: 17 API routes + /me + /health. Resources from terraform plan of envs/full (bootstrap adds 11). |
 | **Cost & build time** | ~$0.05 per question · ~16 min to stand up | Claude inference is the cost per question; the full eval run is USD 2.93. Running on AWS adds about USD 0.18 an hour (NAT, Fargate, ALB, Bedrock endpoint, RDS), estimated from list prices and not yet measured. Locally, docker compose build plus seeding is estimated at ~15 min (not timed). |
 | **Data sensitivity** | Synthetic contracts; PII redacted | Real use would hold confidential contracts and signatory names; names are tokenised before any model call and embeddings stay in AWS on the deployed stack. |
 
-Type: LLM / agent app · Scored with [`docs/project-metrics.md`](docs/project-metrics.md) on 2026-11-28 at `06f6ba3`.
+Type: LLM / agent app · Scored with [`docs/project-metrics.md`](docs/project-metrics.md) on 2026-11-28 at `0100579`.
 <!-- project-metrics:end -->
 
 <!-- project-maturity:start -->
 <!-- Generated from docs/maturity.json by the jassalcorp plugin (assess-maturity). Edit the JSON, then re-run. -->
-**Maturity: Dev / demo (2.1/5)**, a weighted average over 7 areas, focused on LLM / agents. A cited-RAG contract workbench that installs from a clean clone, passes its offline tests and has run a full deploy, smoke test and destroy on AWS, held back by no timeout on model calls, unpinned Python dependencies, an admin-level deploy role and a personal email in commit identities.
+**Maturity: Hardened demo (3/5)**, the weighted average over 7 areas (2.9) rounded to the nearest level, focused on LLM / agents. A cited-RAG contract workbench that installs from a clean clone with pinned dependencies, passes its offline tests, sets timeouts on every model call and has been load-tested and deployed, smoke-tested and destroyed on AWS, held back by no evals in CI, no prompt-injection tests, an admin-level deploy role and a personal email in commit identities.
 
 | Area | Weight | Level | Held back by |
 |---|---|---|---|
-| **LLM / agents** (focus) | 30% | ●●○○○ 2/5 | Timeouts and retries around model calls |
+| **LLM / agents** (focus) | 30% | ●●●○○ 3/5 | Evals run in CI as a regression gate, Prompt-injection tests |
 | **Infrastructure** | 10% | ●●○○○ 2/5 | Alarms on the failure signals, Retries and a DLQ on async paths |
 | **App / API** | 10% | ●●○○○ 2/5 | Auth and rate limiting, Error tracking |
 | **Data** | 10% | ●○○○○ 1/5 | Schema documented |
-| **Works** | 20% | ●●●●○ 4/5 | Measured in real use: load test, SLO or usage record |
-| **Quality** | 10% | ●○○○○ 1/5 | Dependencies pinned (lockfile or exact versions) |
+| **Works** | 20% | ●●●●● 5/5 | all gates met |
+| **Quality** | 10% | ●●●●○ 4/5 | Test coverage measured with a threshold in CI, Versioned releases (tags and a changelog) |
 | **Security** | 10% | ●○○○○ 1/5 | prepublish-scan clean: no secrets, account IDs or local paths in files or history |
 
-Fixes that raise the overall score most:
+Fixes that raise the overall score most, biggest first:
 
-| Fix | Area | Raises overall by |
-|---|---|---|
-| Timeouts and retries around model calls | LLM / agents → 3/5 | +0.30 |
-| Measured in real use: load test, SLO or usage record | Works → 5/5 | +0.20 |
-| Dependencies pinned (lockfile or exact versions) | Quality → 2/5 | +0.10 |
+| Fix | Area |
+|---|---|
+| Evals run in CI as a regression gate, Prompt-injection tests | LLM / agents → 4/5 |
+| prepublish-scan clean: no secrets, account IDs or local paths in files or history | Security → 2/5 |
+| Schema documented | Data → 2/5 |
 
-Not applicable: ML model. Scored with [docs/project-maturity.md](docs/project-maturity.md) on 2026-11-28 at `84443ab`; every assessment is kept as a `maturity/*` git tag.
+Not applicable: ML model. Scored with [docs/project-maturity.md](docs/project-maturity.md) on 2026-11-28 at `0100579`; every assessment is kept as a `maturity/*` git tag.
 <!-- project-maturity:end -->
 
 ## See it working

@@ -2,7 +2,7 @@
   "schema": "project-metrics/v1",
   "repo": "gaganjassal/Contract-Review-RAG-LangChain-AWS",
   "assessed": "2026-11-28",
-  "commit": "06f6ba3",
+  "commit": "0100579",
   "type": {
     "primary": "llm-agent",
     "also": [
@@ -25,9 +25,9 @@
     },
     {
       "slot": "proof",
-      "value": "225",
+      "value": "230",
       "label": "tests",
-      "source": "pytest --collect-only: 214 (141 unit, 73 db; 13 of them live) + Vitest run: 8 + Playwright e2e/smoke.spec.ts: 1 + e2e-deployed/deployed.spec.ts: 2 (passed against the AWS stack in smoke run 46160456325)"
+      "source": "pytest --collect-only: 219 (146 unit, 60 db, 13 live) + Vitest run: 8 + Playwright e2e/smoke.spec.ts: 1 + e2e-deployed/deployed.spec.ts: 2 (passed against the AWS stack in smoke run 46160456325)"
     },
     {
       "slot": "cost",
@@ -52,24 +52,24 @@
   "depth": {
     "level": 3,
     "name": "Moderate",
-    "why": "Refusal guards, deterministic and idempotent chunk IDs, PII edge cases, auth and matter membership on every request, a Bedrock fallback and an eval token cap, each with tests. Short of Deep: no explicit timeouts on model calls, and streaming chat turns have no fallback or partial-failure handling."
+    "why": "Refusal guards, deterministic and idempotent chunk IDs, PII edge cases, auth and matter membership on every request, Claude timeouts and retries with a Bedrock fallback, and an eval token cap, each with tests. Short of Deep: streaming chat turns have no fallback or partial-failure handling, and nothing tests prompt injection."
   },
   "maturity": {
-    "level": 2,
-    "name": "Dev / demo",
-    "why": "Reproducible setup, 225 tests, a scored 30-question eval, a measured eval cost and a deploy-smoke-destroy cycle run through the pipeline meet Dev / demo. Hardened demo is blocked by model calls with no timeout set (the SDK default waits up to 10 minutes).",
+    "level": 3,
+    "name": "Hardened demo",
+    "why": "CI on every push, LangSmith tracing with cost per call, timeouts and retries on every Claude client, and PII, refusal and CoVe guardrails meet Hardened demo, on top of a reproducible, pinned setup and a scored eval. Pre-production is blocked by a single environment, no load test with the real model, no evals in CI and no prompt-injection tests.",
     "gates": [
       {
         "level": 2,
         "gate": "Reproducible setup",
         "ok": true,
-        "evidence": "Terraform (bootstrap + envs/full, provider lock files) applied by the aws.yml pipeline on 2026-11-28; docker-compose.yml, frontend/package-lock.json, commands in README 'Run it locally'. Python dependencies are floors only, not locked"
+        "evidence": "Terraform (bootstrap + envs/full, provider lock files) applied by the aws.yml pipeline; backend/requirements.lock pins every Python package and CI checks it matches pyproject.toml; frontend/package-lock.json; a fresh clone installs from the README with the lock"
       },
       {
         "level": 2,
         "gate": "Automated tests",
         "ok": true,
-        "evidence": "214 pytest (LLM stubbed by FakeLLM except 13 live) + 8 Vitest + 1 Playwright local + 2 Playwright against the deployed site"
+        "evidence": "219 pytest (LLM stubbed by FakeLLM except 13 live) + 8 Vitest + 1 Playwright local + 2 Playwright against the deployed site; offline suite 200 passed, 6 skipped"
       },
       {
         "level": 2,
@@ -93,7 +93,7 @@
         "level": 3,
         "gate": "CI on every push",
         "ok": true,
-        "evidence": ".github/workflows/ci.yml on pull_request and push to main: gitleaks, ruff, pytest against pgvector, tsc, Vitest, build, Playwright"
+        "evidence": ".github/workflows/ci.yml on pull_request and push to main: gitleaks, ruff, pytest against pgvector, lockfile check, tsc, Vitest, build, Playwright, terraform validate, tflint, checkov"
       },
       {
         "level": 3,
@@ -110,8 +110,8 @@
       {
         "level": 3,
         "gate": "Timeouts and retries on model calls",
-        "ok": false,
-        "evidence": "SDK default 2 retries plus a tested Bedrock fallback for single calls, but no timeout is set on the Anthropic client (core/llm.py:130), so a hung call waits up to 10 minutes"
+        "ok": true,
+        "evidence": "core/llm.py client_limits: 120 s timeout per attempt (or between streamed chunks), 10 s connect, 2 retries on the Anthropic and Bedrock clients; a timeout falls back to Bedrock. Tested, including a real client against a server that never answers"
       },
       {
         "level": 3,
@@ -141,7 +141,7 @@
         "level": 4,
         "gate": "Load tested",
         "ok": false,
-        "evidence": "No load test"
+        "evidence": "Partly: an offline Locust test of the app's own work (real retrieval, reranker, PII redaction; scripted model) at 1-20 users, 412 requests, 0 failed, saturating at ~2.5 questions/s (docs/load-results.md, docs/slo.md). Not yet with the real model on the deployed stack"
       },
       {
         "level": 4,
@@ -158,12 +158,12 @@
     ]
   },
   "scope": {
-    "summary": "9 agents · 1 tool · 19 endpoints · ~6.5k lines Python + ~1.2k front end · ~1.5k lines Terraform (71 resources)",
-    "why": "A RAG application with a web UI, deployed as a full AWS stack through the pipeline. Also ~2.4k lines of tests. Endpoints: 17 API routes + /me + /health. Resources from terraform plan of envs/full (bootstrap adds 11).",
+    "summary": "9 agents · 1 tool · 19 endpoints · ~6.6k lines Python + ~1.2k front end · ~1.5k lines Terraform (71 resources)",
+    "why": "A RAG application with a web UI, deployed as a full AWS stack through the pipeline. Also ~2.7k lines of tests. Endpoints: 17 API routes + /me + /health. Resources from terraform plan of envs/full (bootstrap adds 11).",
     "loc": {
-      "app": 6488,
+      "app": 6600,
       "frontend": 1180,
-      "tests": 2444,
+      "tests": 2688,
       "infra": 1531
     }
   },
@@ -180,25 +180,28 @@
   ],
   "backlog": [
     {
-      "gap": "No timeout on model calls",
-      "why": "A hung Claude call holds a request for up to 10 minutes instead of failing over to Bedrock quickly.",
-      "blocks_level": 3
+      "gap": "One environment only",
+      "why": "Changes go straight from a PR to the single AWS stack; there is no staging to try a deploy first.",
+      "blocks_level": 4
     },
     {
-      "gap": "Python dependencies not locked",
-      "why": "pyproject.toml has floors only, so a rebuild can pull a newer LangChain or Anthropic SDK and behave differently."
+      "gap": "No load test with the real model",
+      "why": "The offline test shows one process saturates at ~2.5 questions/s before model time; end-to-end latency under load, with Claude, is unknown.",
+      "blocks_level": 4
+    },
+    {
+      "gap": "No evals in CI",
+      "why": "A prompt or retrieval change can lower accuracy without any check failing.",
+      "blocks_level": 4
+    },
+    {
+      "gap": "No prompt-injection tests",
+      "why": "Instructions planted in an uploaded contract are not tested against.",
+      "blocks_level": 4
     },
     {
       "gap": "Streaming chat has no fallback",
       "why": "An Anthropic outage fails every chat turn; the Bedrock fallback covers single calls only."
-    },
-    {
-      "gap": "No evals in CI",
-      "why": "A prompt or retrieval change can lower accuracy without any check failing."
-    },
-    {
-      "gap": "No prompt-injection tests",
-      "why": "Instructions planted in an uploaded contract are not tested against."
     },
     {
       "gap": "Eval cost measured on the all-Opus run",
