@@ -81,7 +81,7 @@ Type: LLM / agent app · Scored with [`docs/project-metrics.md`](docs/project-me
 
 <!-- project-maturity:start -->
 <!-- Generated from docs/maturity.json by the jassalcorp plugin (assess-maturity). Edit the JSON, then re-run. -->
-**Maturity: Hardened demo (3/5)**, the weighted average over 7 areas (2.9) rounded to the nearest level, focused on LLM / agents. A cited-RAG contract workbench that installs from a clean clone with pinned dependencies, passes its offline tests, sets timeouts on every model call and has been load-tested and deployed, smoke-tested and destroyed on AWS, held back by no evals in CI, no prompt-injection tests, an admin-level deploy role and a personal email in commit identities.
+**Maturity: Hardened demo (3/5)**, a weighted average over 7 areas, rounded to the nearest whole level, focused on LLM / agents. A cited-RAG contract workbench that installs from a clean clone with pinned dependencies, passes its offline tests, sets timeouts on every model call and has been load-tested and deployed, smoke-tested and destroyed on AWS, held back by no evals in CI, no prompt-injection tests, an admin-level deploy role and a personal email in commit identities.
 
 | Area | Weight | Level | Held back by |
 |---|---|---|---|

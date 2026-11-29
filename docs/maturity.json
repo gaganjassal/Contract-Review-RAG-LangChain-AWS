@@ -310,8 +310,6 @@
     "weighted": 2.9,
     "capped_by_works": false,
     "overall": 2.9,
-    "level": 2,
-    "name": "Dev / demo",
     "next_steps": [
       {
         "area": "llm",
@@ -362,7 +360,6 @@
     "overall": 3,
     "name": "Hardened demo",
     "rounding": "nearest whole level",
-    "exact": 2.9,
     "tag": "maturity/3-hardened-demo"
   }
 }

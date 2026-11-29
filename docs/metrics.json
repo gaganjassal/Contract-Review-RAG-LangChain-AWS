@@ -45,16 +45,19 @@
     }
   ],
   "difficulty": {
+    "score": 4.0,
     "level": 4,
     "name": "Advanced",
     "why": "Model-quality and data-safety constraints shape the architecture: a versioned clause store where an amendment changes only its clause, retrieval stages kept only where a benchmark proved them, Chain-of-Verification before answers ship, and PII tokenised before any model call (including streamed output and embeddings)."
   },
   "depth": {
+    "score": 3.4,
     "level": 3,
     "name": "Moderate",
     "why": "Refusal guards, deterministic and idempotent chunk IDs, PII edge cases, auth and matter membership on every request, Claude timeouts and retries with a Bedrock fallback, and an eval token cap, each with tests. Short of Deep: streaming chat turns have no fallback or partial-failure handling, and nothing tests prompt injection."
   },
   "maturity": {
+    "score": 3.3,
     "level": 3,
     "name": "Hardened demo",
     "why": "CI on every push, LangSmith tracing with cost per call, timeouts and retries on every Claude client, and PII, refusal and CoVe guardrails meet Hardened demo, on top of a reproducible, pinned setup and a scored eval. Pre-production is blocked by a single environment, no load test with the real model, no evals in CI and no prompt-injection tests.",
