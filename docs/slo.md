@@ -37,6 +37,17 @@ not part of these figures.
 3. Rerank fewer candidates when the fused list is long, if the retrieval benchmark allows it.
 4. Run more API processes per task, or more tasks, sized from the per-process throughput above.
 
+## Live chat runs (real Claude)
+
+These used real models and back objectives 5 and 6 for chat, not only single questions:
+
+- **Fact-checking in conversation:** a live 10-turn matter chat with every task on Claude Opus
+  5.5. Chain-of-Verification flagged 2 of 77 claims, both genuine errors, so it catches real
+  mistakes without flooding the lawyer with false alarms.
+- **Cost of long chats:** a live 4-turn chat read the whole earlier conversation from the prompt
+  cache on every turn (13,071 → 15,607 tokens at a twentieth of the input price) and wrote only
+  each turn's new part (1,213–1,800 tokens).
+
 ## Not measured yet
 
 - **End-to-end latency with Claude** (model time on top of the overhead above), on the deployed

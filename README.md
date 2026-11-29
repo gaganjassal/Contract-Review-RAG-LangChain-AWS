@@ -65,7 +65,9 @@ Build a working workbench that:
 
 **What the workbench delivers today (measured)**
 
-- **97% answer accuracy** (29 of 30 golden questions) and **99% faithfulness**: claims supported by the clauses they cite.
+- **97% answer accuracy** (29 of 30 golden questions) and **99% faithfulness**: claims supported by the clauses they cite. Live run with every task on Claude Opus 5.5.
+- **Fact-checking that holds up in a real conversation:** in a live 10-turn matter chat on Opus 5.5, Chain-of-Verification flagged **2 of 77 claims**, and both were genuine errors (a figure from an earlier turn's excerpt, and a sentence citing the wrong clause).
+- **Long chats stay cheap:** on a live 4-turn chat, every turn read the whole earlier conversation back from the prompt cache (13,071 → 15,607 tokens, at a twentieth of the input price) and wrote only the new part (1,213–1,800 tokens) to it.
 - **Retrieval:** the right clause ranked first for **85%** of questions, and in the top 5 for **100%**, up from 65% and 87% with vector search alone.
 - **About $0.05 per question** in model costs. A full evaluation run of 271 Claude calls costs about $3.
 - **Exactly the 23 real people** in the library are replaced by tokens before any model call, and no common contract words are mistaken for names.
