@@ -1,0 +1,58 @@
+{
+  "title": "One chat turn, end to end",
+  "subtitle": "POST /chat: the question becomes a standalone search, Claude streams a cited answer, CoVe checks it, and the turn is saved.",
+  "aria": "A lawyer's question goes to the API as POST /chat. The API loads the session history, rewrites a follow-up into a standalone question, runs hybrid pgvector and BM25 search with reranking, routes a skill pack, and Claude streams a cited answer that can read and write matter memory. A Chain-of-Verification step checks each claim, then citations are resolved and the turn is appended to Postgres. Every model call passes through PII redaction to Claude, with Bedrock as the fallback, and the browser receives the answer as server-sent events.",
+  "theme": "light",
+  "client": {"label": "LAWYER'S BROWSER", "right": 136},
+  "boundaries": [
+    {"x": 180, "y": 4, "w": 456, "h": 356, "label": "CONTRACTREVIEW API: ONE CHAT TURN", "style": "region"},
+    {"x": 648, "y": 126, "w": 132, "h": 234, "label": "MODELS", "style": "region"}
+  ],
+  "cards": [
+    {"x": 4, "y": 26, "h": 81, "icon": "user", "title": "Lawyer asks", "lines": ["Chat screen, a matter", "POST /chat question"]},
+    {"x": 4, "y": 150, "h": 81, "icon": "generic:data-stream", "kind": "generic", "title": "Answer streams", "lines": ["SSE: context, token,", "memory, verified"]},
+    {"x": 4, "y": 262, "h": 81, "icon": "generic:document", "kind": "generic", "title": "Cited answer", "lines": ["done: answer + citations", "click opens the clause"]},
+
+    {"x": 196, "y": 26, "w": 124, "h": 81, "icon": "generic:chat", "kind": "code", "title": "1 Load history", "lines": ["session and its turns", "matter from the session"]},
+    {"x": 350, "y": 26, "w": 124, "h": 81, "icon": "script", "title": "2 Standalone Q", "lines": ["rewrites a follow-up", "recent turns only", "skipped on turn 1"]},
+    {"x": 504, "y": 26, "w": 124, "h": 81, "icon": "generic:data-stream", "kind": "code", "title": "3 Hybrid search", "lines": ["pgvector + BM25, RRF", "cross-encoder rerank", "-> whole clauses"]},
+
+    {"x": 504, "y": 150, "w": 124, "h": 81, "icon": "toolkit", "title": "4 Skill pack", "lines": ["NDA, MSA, employment", "keywords, else Haiku", "after cached playbook"]},
+    {"x": 350, "y": 150, "w": 124, "h": 81, "icon": "generic:chat", "kind": "code", "title": "5 Claude answers", "lines": ["streams [doc N] text", "Memory Tool notes", "history from cache"]},
+    {"x": 196, "y": 150, "w": 124, "h": 81, "icon": "generic:shield", "kind": "code", "title": "6 Fact-check", "lines": ["CoVe: extract claims", "Opus checks each one", "revise if unsupported"]},
+
+    {"x": 196, "y": 262, "w": 124, "h": 81, "icon": "generic:document", "kind": "code", "title": "7 Cite and save", "lines": ["[doc N] -> clause IDs", "refuse if uncited", "append the turn"]},
+    {"x": 350, "y": 262, "w": 124, "h": 81, "icon": "generic:database", "title": "PostgreSQL", "lines": ["clauses + pgvector", "sessions, memory files", "PII token vault"]},
+    {"x": 504, "y": 262, "w": 124, "h": 81, "icon": "padlock", "title": "PII redaction", "lines": ["names -> tokens on", "every model call", "restored mid-stream"], "lock": true},
+
+    {"x": 656, "y": 150, "w": 116, "h": 81, "icon": "generic:chat", "kind": "ai", "title": "Claude", "lines": ["Anthropic API", "Sonnet, Haiku, Opus", "120 s timeout, retries"]},
+    {"x": 656, "y": 268, "w": 116, "h": 68, "icon": "aws:bedrock", "title": "Bedrock", "lines": ["Claude fallback", "Titan embeddings"]}
+  ],
+  "arrows": [
+    {"d": "M136,66 L194,66"},
+    {"d": "M320,66 L348,66"},
+    {"d": "M474,66 L502,66"},
+    {"d": "M566,107 L566,148"},
+    {"d": "M504,190 L476,190"},
+    {"d": "M350,190 L322,190"},
+    {"d": "M258,231 L258,260"},
+    {"d": "M196,302 L138,302"},
+    {"d": "M412,150 L412,128 L160,128 L160,190 L138,190", "label": "token and memory events", "at": [286, 123]},
+    {"d": "M412,233 L412,260", "both": true, "label": "memory", "at": [418, 250], "anchor": "start"},
+    {"d": "M320,302 L348,302"},
+    {"d": "M466,231 L466,246 L566,246 L566,260"},
+    {"d": "M628,276 L642,276 L642,190 L654,190"},
+    {"d": "M628,302 L654,302", "dashed": true}
+  ],
+  "kind_labels": {"generic": "Browser", "code": "Turn step", "database": "Database", "security": "PII safety", "ai": "Models"},
+  "legend": {
+    "kinds": ["generic", "code", "database", "security", "ai"],
+    "lines": {"solid": "request / events", "dashed": "fallback (outages)"}
+  },
+  "cards_below": [
+    {"kind": "code", "title": "What the browser sees", "items": ["context: the standalone question, skill and clauses found", "token and memory events while Claude writes", "verified (if revised), then done with the citations"]},
+    {"kind": "ai", "title": "Model calls in one turn", "items": ["Sonnet: rewrite, answer, revise; Haiku: decompose, skill, claims", "Opus checks each claim against its clause", "Bedrock takes over a call after timeouts or 5xx"]},
+    {"kind": "security", "title": "Why it's safe", "items": ["No personal name reaches a model; the vault restores them", "History is append-only, so the prompt cache stays valid", "Uncited answers become a refusal, never a guess"]}
+  ],
+  "footer": "ContractReview chat turn • backend/app/agents/chat.py • events: session, context, token, memory, verified, done"
+}
