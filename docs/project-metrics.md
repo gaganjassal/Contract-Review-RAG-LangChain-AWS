@@ -1,6 +1,6 @@
 # Project metrics: a reusable rubric
 
-<!-- rubric-version: 2 -->
+<!-- rubric-version: 3 -->
 
 A short table at the top of a project README, so a reader knows in ten seconds
 what they are looking at. The same rubric scores every repo, so the numbers can
@@ -32,6 +32,24 @@ point of the project; record the secondary type, but score with the primary.
 
 ---
 
+## Scores: exact and shown
+
+Difficulty, Depth and Maturity each keep **two numbers**:
+
+- **`score`, one decimal, for calculation only.** The whole part is the
+  highest level the project fully meets; the decimal is how far it is toward
+  the next (3.4: Moderate, and four tenths of the way to Deep). Never rounded
+  up, never displayed. The next assessment starts from it.
+- **`level`, a whole number, for display only.** The score rounded to the
+  nearest level (2.5 rounds up). The README table and the portfolio slide
+  show this, and nothing is calculated from it: a score of 3.6 shows as
+  **Deep (4/5)**.
+
+For Maturity the score comes from the gates, not judgement: the highest
+level whose gates (and every gate below) are met, plus the share of the next
+level's gates that pass, floored to one decimal. Level 3 met and 2 of 6
+level 4 gates passing gives 3.3, shown as Hardened demo (3/5).
+
 ## Difficulty: how hard this was to get right
 
 | | Level | Means |
@@ -61,8 +79,10 @@ point of the project; record the secondary type, but score with the primary.
 
 ## Maturity: how close to production
 
-Five levels, shown as **n/5**. A project is at the **highest level whose gates,
-and every gate below it, are all met**. Each level has core gates that apply to
+Five levels, shown as **n/5**. A project has fully reached the **highest level
+whose gates, and every gate below it, are all met**; its score adds the share
+of the next level's gates already met, and the level shown is that score
+rounded to the nearest whole level. Each level has core gates that apply to
 every type, plus gates for the project's primary type.
 
 | Level | Core gates (every type) | Cloud / IaC | LLM / agent app | ML model | Web app / library |

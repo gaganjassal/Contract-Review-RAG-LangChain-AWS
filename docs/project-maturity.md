@@ -1,6 +1,6 @@
 # Project maturity: one score for the whole project
 
-<!-- maturity-rubric-version: 2 -->
+<!-- maturity-rubric-version: 3 -->
 
 `assess-metrics` scores a project as its one primary type. This rubric scores
 **everything the project contains**: the domain it is about, the other
@@ -12,7 +12,8 @@ Same rules as the metrics rubric:
 
 1. **Rate the artifact, not the effort.**
 2. **Never round up.** A partly met gate is not met. The overall score is
-   floored to one decimal.
+   floored to one decimal, and that exact score is what assessments are
+   compared on. Only its display is rounded (see below).
 3. **Evidence or it did not happen.** Every gate records how it was checked.
    A gate only the README claims never passes.
 
@@ -66,16 +67,22 @@ to run, and keep the gate `missing` until they report back.
 
 - **Works caps it:** the overall can be at most one level above Works. A
   project that does not run is not mature, however good the rest looks.
-- **Floored to one decimal** (2.79 → 2.7). The level name comes from the whole
-  number: 2.7 is **Dev / demo**.
+- **Floored to one decimal** (2.79 → 2.7). This **exact score** is kept in
+  `result.overall` for calculation only: the next assessment is compared
+  with it, and `main` is only ever replaced by a score that is not lower. It
+  is never displayed.
+- **Displayed as a whole level**, the exact score rounded to the nearest
+  level (2.5 rounds up). The `display` block holds that level, its name and
+  the tag name, and is used for display only: the README headline, the tag
+  and what the user is told. An exact 2.9 shows as **Hardened demo (3/5)**.
 
-| Overall | Level |
+| Exact score | Shown as |
 |---|---|
-| 1.0-1.9 | Prototype |
-| 2.0-2.9 | Dev / demo |
-| 3.0-3.9 | Hardened demo |
-| 4.0-4.9 | Pre-production |
-| 5.0 | Production |
+| 1.0-1.4 | 1 Prototype |
+| 1.5-2.4 | 2 Dev / demo |
+| 2.5-3.4 | 3 Hardened demo |
+| 3.5-4.4 | 4 Pre-production |
+| 4.5-5.0 | 5 Production |
 
 Always show the per-area table next to the number, so a weak area stays
 visible inside the average.
@@ -85,7 +92,8 @@ visible inside the average.
 For every area below 5, the script computes how much the overall score rises
 if that area goes up one level, and lists the gates blocking it. Fixes are
 ordered by that gain, so the backlog starts with the work that matters most
-for the whole project.
+for the whole project. The gains stay in `result.next_steps` for that
+ordering; the README lists the fixes biggest first and never shows a gain.
 
 ## Assessment log: tags, and main at the highest score
 
@@ -102,14 +110,14 @@ score.
   into `main` is a second, separate yes.
 - **Each recorded assessment is one commit** on that branch with `docs/maturity.json`,
   the README block and this rubric, and gets an **annotated tag**
-  `maturity/<score>-<level>`, e.g. `maturity/2.1-dev-demo`. If the name is
-  taken, the date is appended. The tag message holds the summary and each
+  `maturity/<whole level>-<level name>`, e.g. `maturity/3-hardened-demo`. If
+  the name is taken, the date is appended. The tag message holds the summary and each
   area's level.
 - **Tags are never moved or deleted.** `git tag -l "maturity/*"` is the
-  project's maturity history, and `git diff maturity/1.8-prototype
-  maturity/2.1-dev-demo` shows what moved the score.
-- **Merge into `main` only if the score is not lower** than the one committed
-  on `main`. A lower score keeps its tag as a record and is not merged.
+  project's maturity history, and `git diff maturity/2-dev-demo
+  maturity/3-hardened-demo` shows what moved the score.
+- **Merge into `main` only if the exact score is not lower** than the one
+  committed on `main`, even when both show the same whole level. A lower score keeps its tag as a record and is not merged.
 
 ## Gates
 
