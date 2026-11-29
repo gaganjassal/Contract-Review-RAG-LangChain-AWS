@@ -2,9 +2,9 @@
   "schema": "project-maturity/v1",
   "repo": "gaganjassal/Contract-Review-RAG-LangChain-AWS",
   "assessed": "2026-11-28",
-  "commit": "84443ab",
+  "commit": "0100579",
   "primary": "llm",
-  "summary": "A cited-RAG contract workbench that installs from a clean clone, passes its offline tests and has run a full deploy, smoke test and destroy on AWS, held back by no timeout on model calls, unpinned Python dependencies, an admin-level deploy role and a personal email in commit identities.",
+  "summary": "A cited-RAG contract workbench that installs from a clean clone with pinned dependencies, passes its offline tests, sets timeouts on every model call and has been load-tested and deployed, smoke-tested and destroyed on AWS, held back by no evals in CI, no prompt-injection tests, an admin-level deploy role and a personal email in commit identities.",
   "areas": {
     "works": {
       "applies": true,
@@ -12,17 +12,17 @@
         "works.readme-setup": {
           "ok": true,
           "how": "ran",
-          "evidence": "Fresh clone, README Option B on Windows: py -3.12 -m venv, CPU torch, pip install -e backend[dev,rerank] all exit 0 in 6 min; app imports"
+          "evidence": "Fresh clone, README Option B on Windows with the lockfile: py -3.12 -m venv; pip install -c backend/requirements.lock CPU torch (2.15.0+cpu) with PyPI as extra index; pip install -c backend/requirements.lock -e backend[dev,rerank] (anthropic 2.14.0); all exit 0; app imports. Docker image from a clean git archive also builds and starts healthy"
         },
         "works.entry-point": {
           "ok": true,
           "how": "ran",
-          "evidence": "backend/scripts/e2e_server.py --port 8765 --seed (README, offline): /health 200 with database ok; POST /ask returned a cited answer [doc 1]"
+          "evidence": "backend/scripts/e2e_server.py --seed --realistic started by load_test.py and served 412 requests with 0 failures; the API image built in WSL from the lockfile started healthy against pgvector (/health: database, reranker, PII redaction)"
         },
         "works.tests-pass": {
           "ok": true,
           "how": "ran",
-          "evidence": "pytest -m 'not live': 195 passed, 6 skipped (by design), 13 live deselected; Vitest 8 passed; tsc -b clean"
+          "evidence": "pytest -m 'not live': 200 passed, 6 skipped (by design), 13 live deselected; ruff check and format clean; lockfile regenerates identically"
         },
         "works.demo-output": {
           "ok": true,
@@ -40,9 +40,9 @@
           "evidence": "README 'Hardening backlog' lists the known gaps"
         },
         "works.real-use": {
-          "ok": false,
-          "how": "missing",
-          "evidence": "No load test, SLO or usage record"
+          "ok": true,
+          "how": "ran",
+          "evidence": "Load test: backend/scripts/load_test.py (Locust) at 1, 5, 10, 20 users against the realistic offline server, 412 requests, 0 failed, saturation ~2.5 questions/s (docs/load-results.md); SLOs with status in docs/slo.md. Not yet with the real model on the deployed stack"
         }
       }
     },
@@ -55,19 +55,39 @@
           "evidence": "214 pytest (141 unit, 73 db) + 8 Vitest + 1 Playwright local + 2 Playwright against the deployed site"
         },
         "quality.pinned": {
-          "ok": false,
+          "ok": true,
           "how": "static",
-          "evidence": "frontend/package-lock.json and Terraform lock files pin, but backend/pyproject.toml has floors only (fastapi>=0.115, anthropic>=0.70, ...) and no lockfile"
+          "evidence": "backend/requirements.lock (uv pip compile --universal) pins all Python packages and is used by the Docker image, CI and the README; CI fails if it no longer matches pyproject.toml; frontend/package-lock.json; Terraform lock files"
         },
         "quality.ci": {
           "ok": true,
           "how": "static",
-          "evidence": ".github/workflows/ci.yml on pull_request and push to main: gitleaks, ruff, pytest against pgvector, tsc, Vitest, build, Playwright, terraform validate, tflint, checkov"
+          "evidence": ".github/workflows/ci.yml on every PR and push to main: tests against pgvector, Vitest, Playwright, build, lockfile check"
         },
         "quality.lint": {
           "ok": true,
           "how": "ran",
-          "evidence": "ruff check: all passed; ruff format --check: 75 files formatted; tsc -b clean"
+          "evidence": "ruff check: all passed; ruff format --check: 77 files formatted; tsc -b clean; terraform fmt, tflint in CI"
+        },
+        "quality.failure-tests": {
+          "ok": true,
+          "how": "static",
+          "evidence": "Tests for the failure paths: Claude timeouts (incl. a server that never answers), retries and Bedrock fallback, bad requests never retried, refusal guards and invalid citations, PII edge cases and streaming restore, eval token budget, membership denials"
+        },
+        "quality.static": {
+          "ok": true,
+          "how": "static",
+          "evidence": "CI runs ruff (Python), tsc type checks (front end), checkov and tflint (Terraform) and gitleaks; the Python backend has no type checker"
+        },
+        "quality.coverage-gate": {
+          "ok": false,
+          "how": "static",
+          "evidence": "No coverage measurement or threshold in CI"
+        },
+        "quality.releases": {
+          "ok": false,
+          "how": "static",
+          "evidence": "No versioned releases or changelog; only maturity/* assessment tags"
         }
       }
     },
@@ -77,7 +97,7 @@
         "security.prepublish": {
           "ok": false,
           "how": "ran",
-          "evidence": "prepublish-scan 2026-11-28 with the account ID, the owner's email and the CloudFront host as terms: no account IDs, keys, local paths or real emails in files or history; all 7 email findings are test fixtures or placeholders; images and PDFs clean. Fails on commit identities: 27 commits are authored with a personal live.com address (rewrite to the noreply address to pass)"
+          "evidence": "prepublish-scan 2026-11-28 (account ID, owner email and CloudFront host as terms): no account IDs, keys, local paths or real emails in files or history; 7 email findings are test fixtures or placeholders; 13 images and PDFs clean. Fails on commit identities: 29 commits authored with a personal live.com address (rewrite to the noreply address to pass)"
         },
         "security.gitignore": {
           "ok": true,
@@ -150,14 +170,24 @@
           "evidence": "core/usage.py sets usage_metadata with tokens and USD on every Claude span in LangSmith; per-call log line with task, model and tokens"
         },
         "llm.timeouts": {
-          "ok": false,
-          "how": "static",
-          "evidence": "SDK default 2 retries and a tested Bedrock fallback for single calls, but no timeout on the Anthropic client (core/llm.py:130): a hung call waits up to 10 minutes"
+          "ok": true,
+          "how": "ran",
+          "evidence": "core/llm.py client_limits: 120 s per attempt (or between streamed chunks), 10 s connect, 2 retries on the Anthropic and Bedrock clients; a timeout falls back to Bedrock. Tests ran, including a real client against a socket that never answers (gives up in ~0.5 s)"
         },
         "llm.guardrails": {
           "ok": true,
           "how": "static",
-          "evidence": "Presidio PII redaction with a token vault on input and streamed output, refusal guard with min_relevance, CoVe claim checks, JSON-schema helper outputs"
+          "evidence": "Presidio PII redaction with a token vault on input and streamed output, refusal guard with min_relevance, CoVe claim checks, JSON-schema helper outputs; live on Opus 5.5 CoVe flagged 2 of 77 claims in a 10-turn chat, both genuine"
+        },
+        "llm.eval-ci": {
+          "ok": false,
+          "how": "static",
+          "evidence": "The golden-set eval needs API keys and is not run in CI"
+        },
+        "llm.injection": {
+          "ok": false,
+          "how": "static",
+          "evidence": "No tests feed injected instructions through contract text or questions"
         }
       }
     },
@@ -219,19 +249,18 @@
   "result": {
     "areas": {
       "works": {
-        "level": 4,
+        "level": 5,
         "weight": 2,
         "share": 0.2,
-        "blocked_by": [
-          "Measured in real use: load test, SLO or usage record"
-        ]
+        "blocked_by": []
       },
       "quality": {
-        "level": 1,
+        "level": 4,
         "weight": 1,
         "share": 0.1,
         "blocked_by": [
-          "Dependencies pinned (lockfile or exact versions)"
+          "Test coverage measured with a threshold in CI",
+          "Versioned releases (tags and a changelog)"
         ]
       },
       "security": {
@@ -252,11 +281,12 @@
         ]
       },
       "llm": {
-        "level": 2,
+        "level": 3,
         "weight": 3,
         "share": 0.3,
         "blocked_by": [
-          "Timeouts and retries around model calls"
+          "Evals run in CI as a regression gate",
+          "Prompt-injection tests"
         ]
       },
       "app": {
@@ -277,35 +307,20 @@
         ]
       }
     },
-    "weighted": 2.1,
+    "weighted": 2.9,
     "capped_by_works": false,
-    "overall": 2.1,
+    "overall": 2.9,
     "level": 2,
     "name": "Dev / demo",
     "next_steps": [
       {
         "area": "llm",
-        "to_level": 3,
+        "to_level": 4,
         "gates": [
-          "Timeouts and retries around model calls"
+          "Evals run in CI as a regression gate",
+          "Prompt-injection tests"
         ],
         "gain": 0.3
-      },
-      {
-        "area": "works",
-        "to_level": 5,
-        "gates": [
-          "Measured in real use: load test, SLO or usage record"
-        ],
-        "gain": 0.2
-      },
-      {
-        "area": "quality",
-        "to_level": 2,
-        "gates": [
-          "Dependencies pinned (lockfile or exact versions)"
-        ],
-        "gain": 0.1
       },
       {
         "area": "security",
@@ -320,6 +335,24 @@
         "to_level": 2,
         "gates": [
           "Schema documented"
+        ],
+        "gain": 0.1
+      },
+      {
+        "area": "quality",
+        "to_level": 5,
+        "gates": [
+          "Test coverage measured with a threshold in CI",
+          "Versioned releases (tags and a changelog)"
+        ],
+        "gain": 0.1
+      },
+      {
+        "area": "infra",
+        "to_level": 3,
+        "gates": [
+          "Alarms on the failure signals",
+          "Retries and a DLQ on async paths"
         ],
         "gain": 0.1
       }
