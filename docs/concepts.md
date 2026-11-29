@@ -1,0 +1,267 @@
+# Concepts, explained
+
+How ContractReview works, one technique at a time, with the measurements behind each decision. Back to the [README](../README.md).
+
+Each section follows **concept → why it matters → where it is in the code**. Sections 1–7 are the Phase 1 foundation, 8–17 are Phase 2, and 18–23 are Phase 3.
+
+### 1. One loader output for every file type
+- **Concept.** PDF, DOCX and Markdown are all converted to the same Markdown shape (`# Title`, `## 7. Clause`). In a PDF, numbered clause lines are detected with a regex. In a DOCX, Word heading styles are used.
+- **Why it matters.** Later stages (chunking, IDs, citations) are written once and work for every format. Think of it as a power adapter: many plugs, one socket.
+- **Code.** [`backend/app/services/loaders.py`](../backend/app/services/loaders.py)
+
+### 2. Clause-aware chunking
+- **Concept.** Two-stage split. `MarkdownHeaderTextSplitter` first cuts at clause headings, then `RecursiveCharacterTextSplitter` breaks only clauses that are still too long.
+- **Why it matters.** A chunk that mixes the end of *Indemnification* with the start of *Limitation of Liability* produces confused answers and wrong citations.
+- **Code.** `split_clauses`, `chunk_clauses` in [`chunking.py`](../backend/app/services/chunking.py)
+
+### 3. Deterministic, versioned chunk IDs + amendments
+- **Concept.** Every chunk ID is `{contract_id}::v{version}::c{index}`. An amendment creates a new version. Only the chunks of the clauses it names are marked `is_current = false` (`superseded_in = <new version>`), and the new wording is added as `v2` chunks. Every other chunk keeps its `v1` ID.
+- **Why it matters.** Re-uploads are idempotent, "replace only changed clauses" is a test rather than a hope, and a citation such as `MSA-SKYLARK-001::v2::c0` tells you the answer came from Amendment 1.
+- **Code.** `make_chunk_id`, `plan_amendment` in [`chunking.py`](../backend/app/services/chunking.py); `apply_amendment` in [`store.py`](../backend/app/services/store.py)
+
+| Design choice | Typical vector-store CRUD (e.g. ChromaDB) | ContractReview (pgvector) |
+|---|---|---|
+| Update a document | delete + re-add by ID | supersede only changed clauses, keep history |
+| Version history | none | `contract_versions` table + `is_current` flag |
+| Filters | metadata `where` | SQL `WHERE` on vendor / doc type / contract |
+| Why custom instead of `langchain_postgres.PGVector` | — | PGVector has no "current vs superseded" concept; the store is still exposed to LangChain as a retriever |
+
+### 4. Contextual chunk headers
+- **Concept.** Each chunk is searched as `"{title} | {vendor} | {doc_type} | {clause}\n{chunk}"`, but stored and cited as the chunk alone.
+- **Why it matters.** *"Either party may terminate on 30 days' notice"* doesn't say which vendor it belongs to. The header is used **everywhere a chunk is scored**: embeddings, BM25 and the reranker (see the finding in section 10).
+- **Code.** `embedding_text` in [`chunking.py`](../backend/app/services/chunking.py)
+
+### 5. LCEL RAG chain with citations and refusal guards
+- **Concept.** `RunnableParallel(retrieved=fetch, question=passthrough) | assign(skill) | assign(draft) | assign(verification) | finalize`. The prompt numbers each excerpt `[doc N]`; the parser maps every `[doc N]` back to a chunk ID.
+- **Why it matters.** Lawyers can't trust an uncited answer. Four guards, in order: **retrieval guard** (nothing relevant → refuse without an LLM call), **prompt guard** (`NOT_IN_CONTEXT`), **citation guard** (no valid citation → refusal; non-existent `[doc 9]` reported), **CoVe** (section 13).
+- **Code.** [`backend/app/agents/rag_chain.py`](../backend/app/agents/rag_chain.py), [`citations.py`](../backend/app/services/citations.py)
+
+### 6. Claude through the Anthropic SDK
+- **Concept.** All generation uses the official `anthropic` SDK, wrapped in LCEL `RunnableLambda`s where a chain needs it. Answers run at `effort=medium`; small helper calls (rewrites, query generation, claim checks) at `effort=low` with **structured outputs** (`output_config.format` JSON schemas), so they always return parseable JSON. Server-side refusal fallback is on (except on Haiku, which has none).
+- **Model per task.** Each call picks its model from its task name (`Settings.model_for`), and is priced at that model's list price in the token report:
+
+  | Tier | Tasks | Default | Setting |
+  |---|---|---|---|
+  | Answers | `answer`, `chat`, `revise`, `contextualize`, `multi_query` | `claude-sonnet-5-5` | `ANTHROPIC_MODEL` |
+  | Simple helpers | `classify_skill`, `decompose`, `extract_claims` | `claude-haiku-5-5` | `ANTHROPIC_HELPER_MODEL` |
+  | Checks that grade other calls | `verify_claims`, `judge_answer`, `judge_relevancy`, `optimize_skill` | `claude-opus-5-5` | `ANTHROPIC_STRONG_MODEL` |
+
+  Any single task can be moved with `ANTHROPIC_TASK_MODELS` (JSON). The verifier and judges stay on the strongest model so a cheaper answer model is graded by a stricter one, not by itself. The published eval results below were measured with every task on `claude-opus-5-5`; re-run `scripts/run_eval.py` to measure this split.
+- **Why it matters.** Prompt caching, the Memory Tool and context management (sections 14–16) are first-class in the SDK. One thin `AnswerLLM` interface lets tests swap in a scripted `FakeLLM`, so CI never spends money.
+- **Code.** [`backend/app/core/llm.py`](../backend/app/core/llm.py)
+
+### 7. Swappable embeddings (and an offline mode)
+| Provider | Use it for | Trade-off |
+|---|---|---|
+| `openai` (`text-embedding-3-small`, 1536-d) | real use, live tests | needs a key, semantic matching |
+| `hashing` (built in) | unit tests, keyless demo | free and deterministic, but **lexical only** |
+| `bedrock` (Titan Text Embeddings v2, 1024-d) | the AWS deployment | semantic, and the text never leaves AWS (VPC endpoint) |
+
+### 8. Hybrid retrieval: vector + BM25, fused with Reciprocal Rank Fusion
+- **Concept.** Every question runs two searches: **vector** (pgvector, meaning) and **BM25** (keywords, exact terms). Their ranked lists are merged with weighted **Reciprocal Rank Fusion**: `score(d) = Σ weight / (60 + rank(d))`.
+- **Why it matters.** Vector search understands *"get out of the contract early"* ≈ *"terminate for convenience"*, but has no idea what `3165` means. BM25 is the opposite. RRF combines them using **ranks only**, which is why a cosine similarity (0–1) and a BM25 score (0–30+) can be merged at all.
+- **Analogy.** Two judges rank the same contestants. You don't average their raw marks (different scales); you reward contestants both judges ranked highly.
+- **Code.** `weighted_rrf`, `BM25Index`, `RetrievalPipeline.retrieve` in [`retrieval.py`](../backend/app/services/retrieval.py)
+- **Detail.** BM25 uses **Lucene's IDF** (`log(1 + (N−n+0.5)/(n+0.5))`). The textbook formula gives zero weight to a word in half the documents, which, inside one vendor's 15 chunks, silently zeroed out the very words being searched for.
+
+### 9. Cross-encoder reranking
+- **Concept.** A cross-encoder (`ms-marco-MiniLM-L-6-v2`, runs on CPU) reads the question **and** each candidate chunk *together* and scores how well the chunk answers it. The fused shortlist is re-sorted by that score.
+- **Why it matters.** Embeddings compare two vectors made separately, so they can't notice that the question asks about *this* number. A cross-encoder is slower (so it only sees the shortlist) but far more precise.
+- **Analogy.** Embeddings are a librarian matching your topic to book covers; the cross-encoder opens each shortlisted book and checks the page.
+- **Code.** `CrossEncoderReranker` in [`retrieval.py`](../backend/app/services/retrieval.py)
+
+### 10. Measured: why each retrieval stage exists
+The three escrow clauses in the corpus are word-for-word identical except for their deposit reference, so only exact matching can tell them apart. `python backend/scripts/retrieval_benchmark.py` (real embeddings) asks where each pipeline ranks the right contract:
+
+| Query | Right contract | Vector only | Hybrid | Hybrid + rerank |
+|---|---|---|---|---|
+| `3165` | MSA-SKYLARK-001 | missed | #2 | #1 |
+| `escrow deposit reference 3165` | MSA-SKYLARK-001 | #3 | #2 | #1 |
+| `Which contract mentions 3165?` | MSA-SKYLARK-001 | missed | #3 | #1 |
+| `3008` | MSA-QUILLSTONE-001 | missed | #2 | #1 |
+| `escrow deposit reference 3008` | MSA-QUILLSTONE-001 | #1 | #1 | #1 |
+| `Which contract mentions 3008?` | MSA-QUILLSTONE-001 | missed | missed | #1 |
+| `8197` | MSA-TIDEWATER-001 | missed | #1 | #1 |
+| `escrow deposit reference 8197` | MSA-TIDEWATER-001 | #2 | #2 | #1 |
+| `Which contract mentions 8197?` | MSA-TIDEWATER-001 | #1 | #1 | #1 |
+| **In top 5** | | **4/9** | **8/9** | **9/9** |
+| **Ranked #1** | | **2/9** | **3/9** | **9/9** |
+
+Three things this measurement changed in the design:
+1. **Equal fusion weights (0.5 / 0.5).** With 0.6 / 0.4, BM25's #1 scored less than vector's #1–#30, so a chunk only BM25 found could never reach the top 5.
+2. **Rerank every candidate**, not just the fused top 20. Otherwise the BM25-only hit was cut before the cross-encoder could rescue it.
+3. **Rerank on the contextual header too.** Scoring bare chunk text, the reranker put the *employment agreements'* Governing Law clauses above the Skylark MSA's for *"What is the governing law of the Skylark MSA?"*, because that clause never names Skylark. With the header it ranks first.
+
+An honest note: on questions phrased in normal language (e.g. *"What does the SCEA require?"*), vector search alone already finds the right clauses in this corpus. The gain from hybrid search is on identifiers, codes and defined terms — exactly what lawyers search by.
+
+### 11. Parent-clause expansion
+- **Concept.** Search on small chunks, but hand the model the **whole clause** the best chunks belong to. Pieces of the same clause are merged (the splitter's overlap removed) and deduplicated.
+- **Why it matters.** A long Data Protection clause may be split into three pieces; the one that matched may lack the sentence with the 48-hour deadline. Small chunks find; whole clauses answer.
+- **Code.** `_expand_to_parents` in [`retrieval.py`](../backend/app/services/retrieval.py)
+
+### 12. Query intelligence: multi-query, decomposition, follow-up rewriting
+| Technique | Turns | Into | When |
+|---|---|---|---|
+| **Multi-query** | one question | 3 paraphrases in contract wording, all searched and fused | `MULTI_QUERY=true` or per request |
+| **Decomposition** | *"Compare Northwind and Skylark on indemnity"* | one sub-question per (party, topic), each retrieved with its own vendor filter, answered as a table | automatic for comparison questions; always on `/compare` |
+| **Contextualize** | *"and what about its governing law?"* | *"What is the governing law of the Skylark MSA?"* | chat follow-ups |
+
+- **Detail.** The follow-up rewrite is a `RunnableBranch`: with no history there's nothing to resolve, so the LLM call is skipped. It uses `trim_messages` to send only the most recent turns that fit 1,500 tokens.
+- **Code.** [`backend/app/agents/query.py`](../backend/app/agents/query.py)
+
+### 13. Chain-of-Verification (CoVe)
+- **Concept.** After the draft: (1) extract every factual claim and the `[doc N]` it cites, (2) ask a strict checker whether each claim is supported by its excerpt, (3) only if something failed, rewrite the answer without (or correcting) those claims.
+- **Why it matters.** The citation guard only checks that `[doc 3]` *exists*. CoVe checks that doc 3 *says* what the sentence claims: wrong figures, claims pinned on the wrong clause.
+- **Tuning (measured on the 10-turn demo).** The first version flagged 8 claims, but only 1 was a real error. 4 were because the checker didn't know *Corvane* is *"the Customer"*. 3 were correct uncited inferences such as *"clause 9 has no data-protection carve-out"*, which were auto-failed. After giving the checker that fact and judging uncited claims against all excerpts, it flagged **2 of 77 claims, both genuine**: a claim from an earlier turn's excerpt, and a sentence citing doc 1 when the support was in doc 2.
+- **Code.** [`backend/app/agents/verification.py`](../backend/app/agents/verification.py)
+
+### 14. Prompt caching
+- **Concept.** Caching is a **prefix match**: the API reuses everything up to a `cache_control` breakpoint if every byte before it is identical. So requests are ordered stable → volatile: `system = [rules] [firm playbook ← breakpoint]`, then `user = [skill pack] [excerpts] [question]`.
+- **Why it matters.** The ~6K-token playbook is sent with every question. Measured on two identical calls: the first wrote **10,510** tokens to the cache, the second read all **10,510** back, at a twentieth of the normal input price (cache reads are 0.05x input). Putting the per-question skill pack in the system prompt would have invalidated the cache on every switch.
+- **Code.** [`backend/app/agents/prompts.py`](../backend/app/agents/prompts.py); usage (`cache_read_input_tokens`) is returned by every endpoint.
+
+### 15. Matter memory with Claude's Memory Tool
+- **Concept.** With the Memory Tool, **the model decides** what to remember. It calls commands like `create /memories/matter_notes.md` or `view /memories`, and our backend carries them out. Files live in Postgres, **one directory per legal matter**.
+- **Why it matters.** *"Remember the client's risk appetite is low"* in Monday's chat is recalled in Thursday's new chat on the same matter, and is invisible to every other matter. Facts from memory are cited as `[memory]`.
+- **Safety.** Paths outside `/memories` (and `..`) are rejected; the model is told never to copy contract text into memory (the library is the source of truth).
+- **Code.** [`backend/app/services/memory.py`](../backend/app/services/memory.py), tool loop in `converse_stream` in [`llm.py`](../backend/app/core/llm.py)
+
+| Who manages state | Example | Here |
+|---|---|---|
+| The application | chat history table | `chat_messages` (append-only) |
+| **The model** | Memory Tool files | `memory_files`, per matter |
+| The API server | compaction / clearing | section 16 |
+
+### 16. Context management for long conversations
+- **Concept.** The stored chat history is **append-only**: every message is sent back exactly as received, including the model's reasoning and tool blocks. Two server-side strategies keep it affordable:
+  - **tool-result clearing** removes old memory-tool results once the prompt passes 30K tokens (keeps the last 3);
+  - **compaction** summarises older turns once it passes 150K tokens.
+- **Why it matters.** Editing or trimming history in our own code would break the prompt cache and the model's continuity of reasoning. The API does it safely instead. The one client-side trim is the cheap follow-up rewrite (section 12), which only needs recent turns.
+- **Corrections stay append-only too.** If CoVe revises an answer, the next turn carries a note with the corrected version instead of rewriting the stored history.
+- **The history itself is cached.** A second, moving breakpoint goes on the newest block of every chat request (`with_history_marker`), so each request reads the whole earlier conversation from the cache and writes only what was added since the last one. Cache writes bill only the part past the longest cached prefix, so the marker never re-writes old turns. Only the copy sent to the API carries the marker; the stored history is unchanged. Measured on a live 4-turn chat:
+
+  | Turn | Uncached input | Cache read | Cache write (new part only) |
+  |---|---|---|---|
+  | 1 (2 requests: memory check, then answer) | 4 / 2 | 0 / 13,071 | 13,071 / 88 |
+  | 2 | 4 | 13,071 | 1,323 |
+  | 3 | 4 | 14,394 | 1,213 |
+  | 4 | 4 | 15,607 | 1,800 |
+
+  Before this, only the 10,510-token system prompt was cached and every earlier turn was re-billed at the full input price on every request.
+- **Code.** `converse_stream` in [`llm.py`](../backend/app/core/llm.py), [`backend/app/agents/chat.py`](../backend/app/agents/chat.py)
+
+### 17. Skill packs
+- **Concept.** A skill pack is a small bundle of review rules plus a worked example for one contract type (NDA, MSA/SOW, Employment, General). A router picks **exactly one** per question: explicit `doc_type` filter → keywords (only if one pack clearly wins) → a small LLM classifier → General.
+- **Why it matters.** Loading every rule set into every prompt wastes tokens and distracts the model with irrelevant rules (*"flag any non-compete"* while reading an NDA). The pack goes in the **user** message, so it never breaks the cached system prefix.
+- **Code.** [`backend/app/agents/skills.py`](../backend/app/agents/skills.py)
+
+### 18. PII redaction before every LLM call
+- **Concept.** Before any text leaves for the model provider, Microsoft Presidio finds **personal** data (names, emails, phone numbers) and replaces each value with a token such as `[PERSON_9C41B2]`. The real value goes into a vault table in our own database. When the answer comes back, tokens are swapped back for the user. Company names stay readable: they aren't personal data, and the model needs them to answer.
+- **Why it matters.** Contracts name signatories and employees. The legal team may see them; a third-party model provider shouldn't.
+- **Analogy.** A cloakroom ticket. You hand over your coat (the name) and get a numbered ticket (the token); only the cloakroom (our database) can turn the ticket back into the coat.
+- **Design details.**
+  - **Deterministic tokens** (an HMAC of the value): the same person gets the same token in every request. Chat history, the model's memory files and follow-up questions stay consistent, and none of them ever hold a real name.
+  - **Three recognizers, most specific first:** signature lines ("Signed for X: *name*"), a known-people list built from the library (employees and every signatory), and spaCy's named-entity model for everyone else.
+  - **Measured false positives, then fixed:** spaCy's small model tagged "Deliverables", "Appendix A." and "Financial Controller" as people, and once swallowed a whole "Document Type:" line. Its guesses are now cut at line breaks and accepted only when shaped like a 2–4 word name. On the whole library it now replaces exactly the 23 real people and nothing else.
+  - **Streaming:** a token can be split across two streamed chunks (`[PERSON_9C` + `41B2]`); a small buffer holds the text back until it can restore it.
+- **Code.** [`backend/app/services/pii.py`](../backend/app/services/pii.py), `RedactingLLM` in [`llm.py`](../backend/app/core/llm.py)
+
+### 19. LangSmith tracing that fails loudly
+- **Concept.** With `LANGSMITH_TRACING=true`, every request becomes one trace with spans for ingestion, retrieval, each Claude call, verification and chat turns. Every span is tagged `release:<RELEASE>`.
+- **Why it matters.**
+  - **Fail loudly:** the classic failure is a typo'd key that silently records nothing for weeks. Here the app runs an authenticated check at startup and **refuses to start** if the key is missing or rejected.
+  - **Release tags:** a quality drop can be traced to the deploy that caused it.
+  - **Privacy:** trace inputs and outputs pass through the same PII redactor; a tracing vendor is a third party too.
+- **Two traps found by testing against the real service.**
+
+  | Trap | What happened | Fix |
+  |---|---|---|
+  | Tracing "on" but nothing recorded | Settings are read from `.env`, not the process environment, so the SDK's own `LANGSMITH_TRACING` check saw nothing and dropped every span, even after the startup auth check passed | `@traced` passes `enabled=True` explicitly |
+  | Names leaking through LangChain spans | LCEL's own `RunnableSequence` / `RunnableAssign` spans nest under our traces but skip the decorator's scrubber; in a live check, 17 of 23 spans carried a person's name | the scrubber is also the client's `hide_inputs` / `hide_outputs`, so every span is redacted |
+
+  Unit tests pin both fixes. A live check (one contract, one question) found 23 spans, release-tagged, with no names in any of them.
+- **Destination.** `LANGSMITH_PROJECT`, or an agent address (`LANGSMITH_AGENT_ID` + `LANGSMITH_AGENT_ENVIRONMENT`) so local, staging and production land in separate projects. Half an address is a startup error.
+- **Code.** [`backend/app/core/tracing.py`](../backend/app/core/tracing.py)
+
+### 20. Citations you can click: original files and clause history
+- **Concept.** Every upload's original file is stored per version, and `/documents/{id}/clauses` returns each clause's current text plus every earlier version. In the UI, clicking a citation opens the contract at that clause. A PDF is rendered with the clause's lines highlighted; other formats show the clause text with its earlier wording one click away.
+- **Why it matters.** A lawyer won't trust a summary; they check the source. This makes checking a single click.
+- **Code.** `save_file`, `clause_history` in [`store.py`](../backend/app/services/store.py); [`frontend/src/pages/Viewer.tsx`](../frontend/src/pages/Viewer.tsx), [`PdfView.tsx`](../frontend/src/components/PdfView.tsx)
+
+### 21. RAG evaluation: a golden set and hand-written metrics
+- **Concept.** 30 questions, each with the clauses that answer it and the facts a correct answer must contain, in five types: lookup, amended, identifier, paraphrase and comparison. The set is **built from the generator's own data**, so every expected value is correct by construction. Metrics are written out by hand so each formula is visible:
+
+| Metric | Question it answers |
+|---|---|
+| recall@k | Did we find what we needed? |
+| precision@k | How much of what we showed was useful? |
+| MRR | How far down is the first right clause? |
+| nDCG@k | Are the right clauses near the top, not just present? (checked against scikit-learn) |
+
+- **Results** (real embeddings and reranker, full table in [`docs/eval-results.md`](eval-results.md)):
+
+| Pipeline | recall@1 | recall@5 | MRR | nDCG@5 | paraphrase recall@5 |
+|---|---|---|---|---|---|
+| vector only | 65% | 87% | 0.76 | 0.78 | 83% |
+| hybrid (+ BM25) | 58% | 85% | 0.72 | 0.74 | 50% |
+| **hybrid + rerank** | **85%** | **100%** | **0.93** | **0.94** | **100%** |
+
+- **What this shows, honestly:** adding BM25 on its own made results slightly **worse**. Questions phrased in everyday language share few words with the clause, and keyword search pulls in clauses that merely share common words. **The reranker is what makes hybrid search pay off**: it scores the right clause first for 85% of questions, up from 65%.
+- **What the eval caught and changed:**
+  - Comparison questions like *"Which NDA lasts longer, Skylark's or Copperline's?"* weren't recognised as comparisons. The detector now handles "which … or …" and comparatives.
+  - The decomposer produced the vendor "Redmaple", which matched nothing for "Red Maple Facilities Corp.", so that party's search came back empty. Vendor filters now ignore spaces and punctuation; an empty filtered search falls back to unfiltered; and each party's results are interleaved so both appear near the top.
+- **Answer quality and the skill A/B** (accuracy, faithfulness from CoVe, an LLM-judged relevancy score, routed skill pack vs generic prompt, and one meta-prompt optimisation round on the weakest pack) were measured live: **97% accuracy** (29/30; the miss is one everyday-language question the model declined to answer), **99% faithfulness**, relevancy 3.97/5. Skill packs beat the generic prompt for employment (+1.00) and MSA (+0.18) questions but not for NDAs (-0.33); one optimisation round lifted the NDA pack from 3.67 to 4.67 by cutting padding. A full run is 271 Claude calls, about 1.3M tokens (mostly cache reads), roughly USD 3.
+- **Token accounting and a hard cap.** Every Claude call in a run is counted (input, output, cache reads and writes) by stage and by task, with an estimated cost at list prices. Once the run's cap is reached (`--max-tokens` / `EVAL_MAX_TOKENS`, default 2M), no new call is sent: finished questions are kept and the report is marked partial.
+- **Code.** [`backend/app/eval/`](../backend/app/eval), [`data/build_golden_set.py`](../data/build_golden_set.py), `scripts/run_eval.py`
+
+### 22. Skill A/B and meta-prompt optimisation
+- **Concept.** Each golden question is answered twice, with the routed skill pack and with the generic pack, and graded by a reference-based LLM judge (1–5). The weakest pack then gets **one optimisation round**: an LLM rewrites its rules from the grader's feedback, and the pack's questions are re-answered and re-graded.
+- **Why it matters.** Skill packs cost prompt tokens; this measures whether they earn them. The optimised rules are recorded as a *proposal*, never applied automatically, so they don't overfit to 30 questions.
+- **Code.** `skills_eval` in [`runner.py`](../backend/app/eval/runner.py)
+
+### 23. The web app
+| Screen | What it does |
+|---|---|
+| **Library** | Upload contracts or amendments (an amendment reports exactly which clauses it replaced), filter, delete |
+| **Viewer** | Original PDF with the cited clause highlighted, clause list, version timeline, earlier wording of amended clauses |
+| **Chat** | Streams tokens over SSE; shows the rewritten follow-up, chosen skill, memory writes and fact-check corrections; matter memory panel |
+| **Compare** | Pick two parties and a topic (or type a question); cited comparison table plus the cited clauses side by side |
+| **Evaluation** | Start runs (paid runs ask first, with a cost estimate), recall@k and per-type charts, answer-quality tiles, skill A/B |
+
+- **Code.** [`frontend/src`](../frontend/src); citation rendering in [`CitedAnswer.tsx`](../frontend/src/components/CitedAnswer.tsx)
+
+- **Code-split.** PDF.js loads only with the Viewer and the charts only with the Evaluation screen: the main bundle went from 342 KB to 141 KB gzipped.
+
+### 24. Sign-in, contract editors and matter membership
+- **Concept.** On AWS every request carries a Cognito **ID token**, checked by the API (signature against the pool's keys, issuer, audience, expiry). The rules are enforced server-side, never only by hiding buttons:
+
+  | Action | Who |
+  |---|---|
+  | upload, amend or delete contracts; start a (paid) eval | the `contract-editors` group |
+  | read contracts, `/ask`, `/compare` | anyone signed in |
+  | a matter's chats, sessions and memory | that matter's members only |
+
+  The first person to open a new matter becomes its **owner** and adds colleagues by email. Even a contract editor can't read a matter they don't belong to.
+- **Why it matters.** Matter memory holds client positions and negotiation decisions; without membership, anyone who knew a matter ID could read it. `AUTH_MODE=off` keeps local development keyless.
+- **Code.** [`backend/app/core/auth.py`](../backend/app/core/auth.py), [`backend/app/api/access.py`](../backend/app/api/access.py), [`frontend/src/auth.ts`](../frontend/src/auth.ts)
+
+### 25. The same image, AWS-native providers
+| Concern | Local | AWS | Code |
+|---|---|---|---|
+| Original files | Postgres `BYTEA` | S3 (`FILE_STORE=s3`) | [`files.py`](../backend/app/services/files.py) |
+| Embeddings | OpenAI | Titan v2 through a VPC endpoint | [`embeddings.py`](../backend/app/core/embeddings.py) |
+| Claude outage | error after retries | the same call retried on Claude through Bedrock (`BEDROCK_FALLBACK`; 5xx, 429, connection errors and timeouts only) | `_create` in [`llm.py`](../backend/app/core/llm.py) |
+| Hung Claude call | gives up after `ANTHROPIC_TIMEOUT_SECONDS` (120 s) per attempt, with `ANTHROPIC_MAX_RETRIES` (2) retries | the same limits, then the Bedrock fallback | `client_limits` in [`llm.py`](../backend/app/core/llm.py) |
+| Prompt-cache lifetime | 5 min | 1 h (`PROMPT_CACHE_TTL`): questions come minutes apart | [`prompts.py`](../backend/app/agents/prompts.py) |
+| Database credentials | `DATABASE_URL` | RDS-managed secret injected as `DB_USER` / `DB_PASSWORD` | [`config.py`](../backend/app/core/config.py) |
+
+### 26. Token cost per trace in LangSmith
+- **Concept.** Each Claude span reports `usage_metadata`: all input tokens (cache included, itemised as `cache_read` / `cache_creation`), output tokens and the cost at that model's list price. LangSmith adds them up per request and per chat turn.
+- **Why it matters.** "What did that answer cost?" is answered on the trace itself, per model tier.
+- **Code.** `_report_usage` in [`llm.py`](../backend/app/core/llm.py)
+
+### 27. Infrastructure as code: deploy → demo → destroy
+- **Concept.** One Terraform environment creates the whole stack (71 resources). `scripts/aws/deploy.ps1` builds the image, applies, uploads the web app and seeds; `destroy.ps1` removes everything and then **proves nothing billable is left** (tag index plus direct queries for NAT, RDS, ALB, ECS, CloudFront). **GitHub Actions is the normal way to deploy** (one named step per stage, plan posted on every PR, smoke test through the API and a real browser after each deploy), signing in with OIDC roles, so no AWS keys are stored anywhere; only the one-time bootstrap runs from a PC.
+- **Why it matters.** The full stack costs about USD 0.18 an hour, and only while a demo is running.
+- **Checks.** `terraform fmt` / `validate`, `tflint` and `checkov` run in CI; every `checkov` exception is written next to its resource with the reason.
+- **Code and runbook.** [`infra/terraform`](../infra/terraform), [`scripts/aws`](../scripts/aws), [`docs/infra.md`](infra.md)
