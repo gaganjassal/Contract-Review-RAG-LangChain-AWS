@@ -209,23 +209,9 @@ Every pull request gets a `terraform plan` comment; the app URL is the CloudFron
 
 ## API
 
-Interactive docs at http://localhost:8000/docs. On AWS every call except `/health` needs a Cognito ID token (`Authorization: Bearer …`).
+Interactive docs at http://localhost:8000/docs. On AWS every call except `/health` needs a Cognito ID token (`Authorization: Bearer …`). **All endpoints, who may call each one, and the per-request overrides are in [`docs/api.md`](docs/api.md).**
 
-| Endpoint | Purpose |
-|---|---|
-| `POST /documents` | upload a contract (v1) or amendment (v2+); optional form fields override the parsed header |
-| `GET /documents` · `/documents/{id}` · `DELETE /documents/{id}` | list · versions and chunks · delete |
-| `GET /documents/{id}/clauses` · `GET /documents/{id}/file?version=n` | clauses with every version's wording · the original file |
-| `POST /ask` · `POST /compare` | cited, verified answer (comparisons decomposed) · always a comparison table |
-| `POST /chat` | one turn as Server-Sent Events: `session`, `context`, `token`…, `memory`, `verified`, `done`; `matter_id` starts, `session_id` continues |
-| `POST /sessions` · `GET /sessions/{id}` | create a session · its turns and memory files |
-| `GET /matters` · `GET /matters/{matter_id}/members` | your matters · a matter's members |
-| `POST /matters/{matter_id}/members` · `DELETE /matters/{matter_id}/members/{email}` | add or remove a member (owner only) |
-| `GET /matters/{matter_id}/memory` | what the model remembers about a matter |
-| `POST /eval/run` · `GET /eval/runs` · `GET /eval/runs/{id}` · `GET /eval/golden` | start an evaluation (editors only) · past runs · the golden questions |
-| `GET /me` · `GET /health` | the signed-in user and editor flag · database, providers, retrieval, reranker, PII, tracing |
-
-`/ask`, `/compare` and `/chat` accept overrides: `mode` (`vector`/`hybrid`), `rerank`, `multi_query`, `parent`, `verify`, `k`, and filters `contract_id`, `vendor`, `doc_type`. Locally (`AUTH_MODE=off`):
+Examples, locally (`AUTH_MODE=off`):
 
 ```powershell
 curl.exe -X POST http://localhost:8000/ask -H "Content-Type: application/json" -d '{\"question\": \"Which contract has escrow deposit reference 8197?\"}'
@@ -387,7 +373,7 @@ backend/tests/          unit · db · live · eval
 frontend/src/           pages (Library, Viewer, Chat, Compare, Eval) · components (CitedAnswer, PdfView) · api
 frontend/e2e/           Playwright smoke test
 data/                   generators + 40 synthetic contracts (.md/.docx/.pdf), 8 amendments, playbook, eval/golden.json
-docs/                   concepts.md · architecture diagram (.json/.png/.svg/.html) · metrics.json · maturity.json
+docs/                   concepts.md · api.md · architecture diagram (.json/.png/.svg/.html) · metrics.json · maturity.json
                         eval-results.md (+ .json) · load-results.md (+ .json) · slo.md · infra.md · screenshots/
 ```
 
