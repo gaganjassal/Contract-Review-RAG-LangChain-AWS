@@ -20,7 +20,7 @@
     {
       "slot": "sizeB",
       "value": "1",
-      "label": "tools",
+      "label": "tool",
       "source": "core/llm.py MEMORY_TOOL: Claude's Memory Tool (view/create/str_replace/insert/delete/rename), run by services/memory.py"
     },
     {
@@ -207,5 +207,28 @@
       "gap": "Eval cost measured on the all-Opus run",
       "why": "The per-question cost with the current Sonnet/Haiku/Opus split is unknown."
     }
-  ]
+  ],
+  "showcase": {
+    "title": "ContractReview",
+    "summary": "Contract-review workbench for an in-house legal team. Hybrid search (pgvector and BM25 with cross-encoder reranking) finds the clauses, Claude answers with citations, and a second pass fact-checks every claim. Presidio hides personal names before anything reaches the model.",
+    "tech": [
+      "Anthropic Claude",
+      "LangChain",
+      "PostgreSQL + pgvector",
+      "FastAPI",
+      "React",
+      "Presidio",
+      "Terraform",
+      "AWS"
+    ],
+    "focus": [
+      "RAG",
+      "Guardrails",
+      "AWS"
+    ],
+    "diagram": {
+      "src": "docs/architecture.svg",
+      "alt": "A lawyer signs in with Cognito and opens the React app through CloudFront, which serves it from S3 and forwards /api calls to an ALB in front of a FastAPI service on ECS Fargate. The service searches clauses in RDS PostgreSQL with pgvector, keeps contract files in S3, embeds with Bedrock Titan, answers with Claude (Bedrock as fallback) and sends traces to LangSmith; GitHub Actions pushes the image to ECR."
+    }
+  }
 }
