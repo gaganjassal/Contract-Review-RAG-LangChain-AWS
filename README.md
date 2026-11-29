@@ -388,7 +388,30 @@ To spend less: prompt caching already makes the ~6K-token playbook cost a twenti
 
 The deployed stack on AWS. Interactive versions with copy and export: [`docs/architecture.html`](docs/architecture.html) (light) and [`docs/architecture-dark.html`](docs/architecture-dark.html) (dark); the spec is [`docs/architecture.json`](docs/architecture.json).
 
-Inside the API, one request flows like this:
+### One chat turn, end to end
+
+What happens when a lawyer asks a question in the chat ([`backend/app/agents/chat.py`](backend/app/agents/chat.py)). Solid arrows are requests, dashed arrows are replies. Names are replaced by tokens before anything is sent to Claude.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor L as Lawyer
+    participant API as ContractReview API
+    participant DB as PostgreSQL + pgvector
+    participant C as Claude
+
+    L->>API: asks a question
+    API->>DB: load chat history, RAG search with the question's embedding
+    DB-->>API: history + clauses with the closest embeddings
+    API->>C: RAG prompt: question + clauses (names hidden)
+    C-->>API: answer, streamed
+    API-->>L: answer appears word by word
+    API->>C: fact-check each claim
+    API->>DB: save the turn
+    API-->>L: final answer with clickable citations
+```
+
+Every request (`/ask`, `/compare` and `/chat`) shares the same core pipeline:
 
 ```
    React app (Vite + TS)  ──/api──►  FastAPI          (nginx in Docker, Vite proxy in dev)
